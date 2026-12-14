@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { snapshot, type Workflow } from './flow/model.ts'
 import { agentSchema, Fault, type Agent } from './contract.ts'
 import { eventSchema, taskSchema, transition, type Change, type Task } from './lifecycle.ts'
 
@@ -43,7 +44,15 @@ export class Store {
             throw new Fault('INCOMPATIBLE_STORE')
           }
           this.#db.exec(schema)
-        } else if (version !== 1) throw new Fault('INCOMPATIBLE_STORE')
+        } else if (version !== 1 && version !== 2) throw new Fault('INCOMPATIBLE_STORE')
+        if (version !== 2) {
+          this.#db.exec(`
+            CREATE TABLE workflows (
+              id TEXT PRIMARY KEY, data TEXT NOT NULL, cancel INTEGER NOT NULL DEFAULT 0
+            ) STRICT;
+            PRAGMA user_version=2;
+          `)
+        }
       })
     } catch (error) {
       this.close()
@@ -85,9 +94,10 @@ export class Store {
     return agentSchema.parse(JSON.parse(String(row.data)))
   }
 
-  enqueue(agent: Agent, resumedFrom?: string): Task {
-    const workspace = createHash('sha256').update(realpathSync.native(process.cwd())).digest('hex')
+  enqueue(agent: Agent, resumedFrom?: string, context?: { workflowId: string, step: string, cwd: string }): Task {
+    const workspace = createHash('sha256').update(realpathSync.native(context?.cwd ?? process.cwd())).digest('hex')
     const task = taskSchema.parse({
+      ...(context && { workflowId: context.workflowId, step: context.step }),
       id: randomUUID(), agentId: agent.id, workspace, resumedFrom, owner: process.pid, state: 'queued',
       requested: { model: agent.model, effort: agent.effort }, configured: null,
       reported: null, verified: null, error: null,
@@ -96,7 +106,8 @@ export class Store {
       // Claim the session inside the same write transaction as the queued event.
       if (resumedFrom !== undefined) {
         const previous = this.task(resumedFrom)
-        if (previous.state !== 'succeeded' || previous.agentId !== agent.id ||
+        if (previous.workflowId !== context?.workflowId || previous.step !== context?.step ||
+            previous.state !== 'succeeded' || previous.agentId !== agent.id ||
             previous.workspace !== workspace || !previous.sessionId) throw new Fault('SESSION_UNAVAILABLE')
         const busy = this.#db.prepare(`
           SELECT 1 FROM tasks WHERE agent=? AND json_extract(data,'$.sessionId')=?
@@ -140,6 +151,56 @@ export class Store {
       this.#record(task)
       return task
     })
+  }
+
+  startFlow(flow: Workflow) {
+    this.#db.prepare('INSERT INTO workflows (id,data) VALUES (?,?)')
+      .run(flow.id, JSON.stringify(snapshot.parse(flow)))
+  }
+
+  saveFlow(flow: Workflow) {
+    const updated = this.#db.prepare(`
+      UPDATE workflows SET data=? WHERE id=? AND json_extract(data,'$.state')='running'
+    `).run(JSON.stringify(snapshot.parse(flow)), flow.id)
+    if (!updated.changes) throw new Fault('INVALID_TRANSITION')
+  }
+
+  flow(id: string) {
+    const row = this.#db.prepare('SELECT data FROM workflows WHERE id=?').get(id)
+    if (!row) throw new Fault('UNKNOWN_FLOW')
+    const flow = snapshot.parse(JSON.parse(String(row.data)))
+    if (flow.state === 'running' && ownerExited(flow.owner)) {
+      flow.state = 'interrupted'
+      flow.error = 'OWNER_EXITED'
+      flow.ended = new Date().toISOString()
+      for (const step of flow.results) {
+        if (!['succeeded', 'failed', 'cancelled', 'blocked'].includes(step.state)) {
+          step.state = 'interrupted'
+          step.error = 'OWNER_EXITED'
+        }
+      }
+      this.#db.prepare("UPDATE workflows SET data=? WHERE id=? AND data=?")
+        .run(JSON.stringify(flow), id, String(row.data))
+    }
+    return flow
+  }
+
+  flows() {
+    return this.#db.prepare('SELECT id FROM workflows ORDER BY rowid DESC').all().map(row => {
+      const { id, state, started, ended, error } = this.flow(String(row.id))
+      return { id, state, started, ended, error }
+    })
+  }
+
+  cancelFlow(id: string) {
+    if (this.flow(id).state !== 'running') throw new Fault('INVALID_TRANSITION')
+    const updated = this.#db.prepare("UPDATE workflows SET cancel=1 WHERE id=? AND json_extract(data,'$.state')='running'").run(id)
+    if (!updated.changes) throw new Fault('INVALID_TRANSITION')
+    return { id, cancellationRequested: true }
+  }
+
+  cancelled(id: string) {
+    return this.#db.prepare('SELECT cancel FROM workflows WHERE id=?').get(id)?.cancel === 1
   }
 
   recover(): Task[] {

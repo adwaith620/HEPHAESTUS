@@ -37,13 +37,14 @@ export type Response = z.infer<typeof response>
 
 export interface Adapter {
   readonly key: string
-  discover(provider: string, signal: AbortSignal, model?: string): Promise<Capabilities>
+  discover(provider: string, signal: AbortSignal, model?: string, cwd?: string): Promise<Capabilities>
   execute(request: {
     taskId: string
     agent: Readonly<Agent>
     configured: Readonly<Selection>
     prompt: string
     signal: AbortSignal
+    cwd?: string
     resume?: string
     onDelta?: (text: string) => void
   }): Promise<Response>
@@ -59,6 +60,8 @@ export const errors = z.enum([
   'UNKNOWN_TASK', 'INVALID_TRANSITION', 'INCOMPATIBLE_STORE',
   'NATIVE_MISSING', 'AUTH_REQUIRED', 'PERMISSION_DENIED', 'PROTOCOL_ERROR',
   'NATIVE_EXITED', 'STARTUP_TIMEOUT', 'INCOMPLETE_TURN', 'SESSION_UNAVAILABLE',
+  'INVALID_FLOW', 'UNKNOWN_FLOW', 'INVALID_MESSAGE', 'CONSULTATION_LIMIT', 'DEADLINE',
+  'CHECK_FAILED', 'REVIEW_REJECTED', 'DEPENDENCY_FAILED', 'NO_CONSENSUS', 'FLOW_CANCELLED',
   'VAULT_REQUIRED', 'UNSAFE_PATH', 'INVALID_MEMORY', 'MEMORY_CONFLICT', 'MEMORY_PENDING',
   'MEMORY_NOT_FOUND', 'APPROVAL_REQUIRED', 'MEMORY_BUSY', 'SESSION_BUSY', 'OWNER_EXITED', 'USAGE', 'CONFIG_UNREADABLE', 'STORE_ERROR',
 ])

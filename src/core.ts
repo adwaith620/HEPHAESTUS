@@ -26,10 +26,10 @@ export class Core {
     return adapter
   }
 
-  async discover(key: string, provider: string, signal = new AbortController().signal, model?: string) {
+  async discover(key: string, provider: string, signal = new AbortController().signal, model?: string, cwd?: string) {
     const adapter = this.#adapter(key)
     try {
-      const result = capabilities.safeParse(await adapter.discover(provider, signal, model))
+      const result = capabilities.safeParse(await adapter.discover(provider, signal, model, cwd))
       if (!result.success) throw new Fault('INVALID_CAPABILITIES')
       return result.data
     } catch (error) {
@@ -45,24 +45,27 @@ export class Core {
   }
 
   async run(name: string, prompt: string, signal = new AbortController().signal,
-    options: { resumeFrom?: string, onDelta?: (text: string) => void } = {}) {
+    options: { resumeFrom?: string, onDelta?: (text: string) => void,
+      flow?: { workflowId: string, step: string, cwd: string, requireSession: boolean, query: string }
+    } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new Fault('INVALID_PROMPT')
     const agent = Object.freeze(this.#store.agent(name))
-    const { id, requested, sessionId: resume } = this.#store.enqueue(agent, options.resumeFrom)
+    const { id, requested, sessionId: resume } = this.#store.enqueue(agent, options.resumeFrom, options.flow)
     const cancel = () => ({ task: this.#store.change(id, { state: 'cancelled' }), output: null })
     let reported: Selection | null = null
     let sessionId: string | undefined
     let output: string
     try {
       if (signal.aborted) return cancel()
-      const info = await this.discover(agent.adapter, agent.provider, signal, agent.model)
-      if (resume && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')
+      const info = await this.discover(agent.adapter, agent.provider, signal, agent.model, options.flow?.cwd)
+      if ((resume || options.flow?.requireSession) && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')
       if (signal.aborted) return cancel()
       const configured = Object.freeze(negotiate(info, requested))
-      const notes = this.#memory?.search(agent, prompt) ?? []
+      const notes = resume && options.flow ? [] : this.#memory?.search(agent, options.flow?.query ?? prompt) ?? []
       this.#store.change(id, { state: 'running', configured })
       const result = response.safeParse(await this.#adapter(agent.adapter).execute({
         taskId: id, agent, configured, prompt: withContext(prompt, notes), signal,
+        ...(options.flow && { cwd: options.flow.cwd }),
         ...(resume && { resume }), ...(options.onDelta && { onDelta: options.onDelta }),
       }))
       if (signal.aborted) return cancel()
@@ -74,7 +77,7 @@ export class Core {
         throw new Fault('SELECTION_MISMATCH')
       }
       sessionId = result.data.sessionId
-      if (resume && sessionId !== resume) throw new Fault('SESSION_UNAVAILABLE')
+      if ((resume && sessionId !== resume) || (options.flow?.requireSession && !sessionId)) throw new Fault('SESSION_UNAVAILABLE')
       output = result.data.output
     } catch (error) {
       if (signal.aborted) return cancel()

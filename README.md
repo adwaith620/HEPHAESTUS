@@ -4,9 +4,11 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 3 · Shared AI Brain.** Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
+**Phase 4 · Multi-agent workflows.** Assign an advisor, let a worker consult it mid-task and resume both native sessions. Run parallel steps, request a separate review and inspect the saved reports. [Run a workflow](docs/flow.md).
 
-Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Multi-agent workflows and Studio are [planned](docs/roadmap.md).
+Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
+
+Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Additional providers and Studio are [planned](docs/roadmap.md).
 
 ## Run locally
 
@@ -23,9 +25,10 @@ node src/cli.ts register examples/forge.json
 node src/cli.ts agents
 node src/cli.ts run Atlas "Check this local task"
 node src/cli.ts tasks
+node src/cli.ts flow run examples/parallel.json
 ```
 
-The mock adapter returns a task and a mock receipt. Copy the task's `id` into the next commands in place of `TASK_ID`.
+The single-agent command returns a task and a mock receipt. The parallel example runs two mock workers and a third step that receives both results. Copy the single task's `id` into the next commands in place of `TASK_ID`.
 
 ```sh
 node src/cli.ts task TASK_ID
@@ -40,12 +43,13 @@ A successful run records `queued → running → succeeded`. This confirms that 
 * Use `node src/cli.ts run Forge -` to read a prompt from stdin. Command-line arguments can appear in shell history.
 * State lives in `~/.hephaestus/core.sqlite`. Set `HEPHAESTUS_HOME` to an absolute, private local directory for a separate registry. Keep it outside repositories and synced vaults.
 * Run `node src/cli.ts recover` after a crash. It marks abandoned tasks interrupted when the local owner process is known to have exited. It never retries a task. Use `tasks` to inspect the result.
-* The registry stores names and selection metadata. The event log stores transitions and error codes. Hephaestus does not store prompts or output text. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
+* The registry stores names and selection metadata. The event log stores transitions and error codes. Standalone tasks omit prompt and output text. **Workflow reports store agent outputs in plaintext** and can contain sensitive context. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
 
 ## Engineering guide
 
 | Question | Reference |
 | --- | --- |
+| How do I orchestrate agents or retry a failed step? | [Workflow guide](docs/flow.md) |
 | How do I share and revise Markdown notes? | [Shared AI Brain](docs/brain.md) |
 | What is installed and what still needs proof? | [Integration feasibility](docs/feasibility.md) |
 | How do task states, protocols and event logs fit together? | [Architecture](docs/architecture.md) |

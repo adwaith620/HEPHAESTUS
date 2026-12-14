@@ -1,0 +1,21 @@
+{
+  "timeoutSeconds": 600,
+  "steps": [
+    {
+      "id": "proposal",
+      "agent": "Maker",
+      "role": "developer",
+      "advisor": "Guide",
+      "advisorBrief": "Delegate a small design task. Keep the storage decision for a mid-task consultation. When asked, explain that the approved storage engine is SQLite.",
+      "instruction": "Design an offline reading list. Sketch the schema, then consult the advisor for the required storage engine before finalizing your design.",
+      "consultations": 2
+    },
+    {
+      "id": "audit",
+      "agent": "Inspect",
+      "role": "reviewer",
+      "needs": ["proposal"],
+      "instruction": "Check that the proposal gives a usable schema and meets the offline SQLite requirement."
+    }
+  ]
+}

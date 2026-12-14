@@ -43,7 +43,7 @@ async function connect(proc: NativeProcess) {
       fail(error instanceof Fault ? error : new Fault('PROTOCOL_ERROR'))
     }
   })
-  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version: '0.3.0' } })
+  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version: '0.4.0' } })
   send({ method: 'initialized', params: {} })
   return rpc
 }
@@ -83,7 +83,7 @@ async function execute(proc: NativeProcess, request: Execution) {
   const rpc = await connect(proc)
   const { resume, configured: { model, effort }, prompt, signal } = request
   const started = threadSchema.parse(await rpc.call(resume ? 'thread/resume' : 'thread/start', {
-    threadId: resume, cwd: process.cwd(), model, sandbox: 'read-only', approvalPolicy: 'on-request',
+    threadId: resume, cwd: request.cwd ?? process.cwd(), model, sandbox: 'read-only', approvalPolicy: 'on-request',
     config: effort ? { model_reasoning_effort: effort } : {},
   }))
   if (started.modelProvider !== request.agent.provider) throw new Fault('UNSUPPORTED_PROVIDER')
@@ -138,10 +138,10 @@ export function codex(launch?: Launch): Adapter {
   const command = () => launch ?? { file: resolveNative('codex'), args: ['app-server'] }
   return {
     key: 'codex',
-    async discover(provider, signal) {
+    async discover(provider, signal, _model, cwd) {
       if (provider !== 'openai') throw new Fault('UNSUPPORTED_PROVIDER')
-      return withNative(command(), signal, list)
+      return withNative(command(), signal, list, cwd)
     },
-    execute: request => withNative(command(), request.signal, proc => execute(proc, request)),
+    execute: request => withNative(command(), request.signal, proc => execute(proc, request), request.cwd),
   }
 }

@@ -47,10 +47,10 @@ export interface NativeProcess {
 
 // One process per operation. The deadline covers negotiation only, never generation.
 export async function withNative<T>(launch: Launch, signal: AbortSignal,
-  run: (context: NativeProcess) => Promise<T>): Promise<T> {
+  run: (context: NativeProcess) => Promise<T>, cwd?: string): Promise<T> {
   signal.throwIfAborted()
   const child = spawn(launch.file, launch.args, {
-    shell: false, windowsHide: true, env: environment(), stdio: 'pipe',
+    cwd, shell: false, windowsHide: true, env: environment(), stdio: 'pipe',
   })
   const closed = new Promise<void>(resolve => child.once('close', () => resolve()))
   const failure = Promise.withResolvers<never>()

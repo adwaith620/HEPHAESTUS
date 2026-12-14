@@ -1,0 +1,8 @@
+{
+  "concurrency": 2,
+  "steps": [
+    { "id": "design", "agent": "Atlas", "role": "planner", "instruction": "Outline a local note search feature." },
+    { "id": "risks", "agent": "Forge", "role": "auditor", "instruction": "List privacy risks of local note search." },
+    { "id": "combine", "agent": "Atlas", "role": "orchestrator", "needs": ["design", "risks"], "instruction": "Combine the findings into an implementation plan." }
+  ]
+}

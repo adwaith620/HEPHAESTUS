@@ -1,6 +1,6 @@
 # Architecture and protocol boundaries
 
-Updated through Phase 3. The CLI and Core support single tasks with mock, Codex and Antigravity adapters. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
+Updated through Phase 4. The CLI supports [workflows](flow.md) and Core executes tasks with mock, Codex and Antigravity adapters. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
 CLI   [later Studio and MCP clients]
@@ -30,7 +30,7 @@ A registration has a generated UUID, unique case-insensitive ASCII name, adapter
 | requested | Original explicit model and optional effort |
 | configured | Selection actually passed to the adapter, null before dispatch |
 | reported | Metadata returned by the adapter, null if absent |
-| verified | Reserved for independent evidence, always null through Phase 3 |
+| verified | Reserved for independent evidence, always null through Phase 4 |
 
 A conflicting report fails execution. A missing report remains unknown. Never infer an upstream model from an executable name, reassign an unavailable selection or impose a hidden generation budget.
 
@@ -41,7 +41,7 @@ queued  -> running | cancelled | failed | interrupted
 running -> succeeded | cancelled | failed | interrupted
 ```
 
-Create a task and queued event before rechecking capabilities. A running transition binds the negotiated selection. Success means the adapter returned normally with an accepted response. It proves neither correctness of the work nor a model's identity. Cancellation is cooperative. Failure records a stable code. A native process exit without completion fails the task. If the CLI itself exits abruptly, running or queued state remains visible. Explicit recovery checks for a dead local owner PID before marking interrupted. Never replay side effects automatically. Terminal states have no exits. Retries should create linked attempts in a later version.
+Create a task and queued event before rechecking capabilities. A running transition binds the negotiated selection. Success means the adapter returned normally with an accepted response. It proves neither correctness of the work nor a model's identity. Cancellation is cooperative. Failure records a stable code. A native process exit without completion fails the task. If the CLI itself exits abruptly, running or queued state remains visible. Explicit recovery checks for a dead local owner PID before marking interrupted. Never replay side effects automatically. Terminal states have no exits. Explicit workflow retries link to the previous run and reuse completed steps.
 
 Each task event is a persisted structured log record. The JSON shape below illustrates a transition, with IDs shortened for readability.
 
@@ -56,5 +56,5 @@ Sequence is globally increasing in one database. Use sequence for ordering, UTC 
 * Codex uses native app-server over local stdio. Validate the subset of frames used against versioned schemas. Initialize before listing models or starting a thread, bind a turn to a thread, map deltas and completion separately, decline approval requests and interrupt on cancellation. Capture the native thread identifier for explicit resume. Fail if the process exits without terminal evidence.
 * ACP is an agent connection. Negotiate protocol and client capabilities on initialize. Create or load a session only when supported, inspect config options, prompt, route updates and permission requests by session, and cancel explicitly. Deny unsupported permission requests. Never promise resume or effort based on protocol name.
 * [Shared AI Brain](brain.md) supplies a scoped reader to Core and a separate stdio MCP server. The MCP client can search and read. Only the trusted CLI offers edits with an interactive approval tied to the vault, exact bytes, scope and prior state. An MCP caller cannot self-authorize.
-* Later messages add workflow, task, session, sender, recipient, type, scope, status, timestamp, artifact references and correlation ID. Validate a discriminated payload before routing. Check sender grants and recipient scope, deduplicate, reject cycles and enforce depth, time, consultation and concurrency budgets. Suspend a waiting worker without holding the advisor's execution slot. Resume its own session with the correlated reply.
+* [Flow](flow.md) validates the dependency graph before dispatch. Step roles and participants come from the user. The scheduler runs independent steps in bounded batches and enforces depth, time and consultation limits. Advisor and worker turns alternate in one slot. Each session resumes using a successful task from the same workspace, workflow, step and agent. The engine assigns sender and recipient IDs, a workflow sequence and correlation IDs. It stores final messages and reports in a separate workflows table.
 * Operational tasks and personal memory have separate stores. Native filesystem confinement is required before granting workers write access.

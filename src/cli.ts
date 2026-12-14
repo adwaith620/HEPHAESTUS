@@ -8,9 +8,10 @@ import { antigravity } from './native/antigravity.ts'
 import { mock } from './mock.ts'
 import { command as brainCommand, openVault, permitted } from './brain/commands.ts'
 import { assertSeparateWorkspace } from './brain/files.ts'
+import { flowCommand } from './flow/commands.ts'
 import { Store } from './store.ts'
 
-const help = `Hephaestus · Shared AI Brain
+const help = `Hephaestus · multi-agent workflows
   capabilities <adapter> <provider> [model]   Discover supported settings
   register <file.json>                Add a named agent
   agents                              List registrations
@@ -21,6 +22,11 @@ const help = `Hephaestus · Shared AI Brain
   task <id>                           Inspect state and configuration
   events <id>                         Read the task's event log
   recover                             Mark tasks with exited owners interrupted
+  flow run <file.json>                Start a validated workflow
+  flow ask "Ask WORKER with ADVISOR as advisor to TASK"
+  flow list                           List local workflows
+  flow show|cancel <workflow-id>      Inspect or cancel an active run
+  flow retry <workflow-id> <file.json>   Continue from completed steps
   brain put <id> <category> <scope> <body-file>
   brain history|forget|adopt|recover <id>
   brain rollback <id> <revision>
@@ -54,7 +60,7 @@ async function main([command, ...args]: string[]) {
   const arity = new Map(Object.entries({
     capabilities: args.length === 3 ? 3 : 2, resume: 2, stream: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
   }))
-  if (command !== 'brain' && arity.get(command) !== args.length) throw new Fault('USAGE')
+  if (command !== 'brain' && command !== 'flow' && arity.get(command) !== args.length) throw new Fault('USAGE')
 
   // Check even for ungranted agents, before any native discovery process starts.
   if (process.env.HEPHAESTUS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
@@ -79,6 +85,7 @@ async function main([command, ...args]: string[]) {
     switch (command) {
       case 'capabilities': result = await core.discover(first, second, signal, args[2]); break
       case 'register': result = await core.register(config(first), signal); break
+      case 'flow': result = await flowCommand(store, adapters, args, signal); break
       case 'agents': result = store.agents(); break
       case 'tasks': result = store.tasks(); break
       case 'task': result = store.task(first); break

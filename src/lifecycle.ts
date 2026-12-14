@@ -15,6 +15,8 @@ export const taskSchema = z.strictObject({
   sessionId: sessionId.optional(),
   workspace: z.string().length(64).optional(),
   resumedFrom: z.uuid().optional(),
+  workflowId: z.uuid().optional(),
+  step: z.string().optional(),
   owner: z.number().int().positive(),
   state: states,
   requested: selection,

@@ -67,7 +67,7 @@ export class Vault {
   }
 
   // No unapproved notes or vault paths reach the adapter or MCP tool context.
-  reader(allowed: readonly string[]): MemoryReader {
+  reader(allowed: readonly string[], sharedOnly = false): MemoryReader {
     const grants = new Set(allowed)
     return reader((agent, scopes) => {
       if (!grants.has(agent.id)) throw new Fault('PERMISSION_DENIED')
@@ -79,7 +79,7 @@ export class Vault {
       `).all()
       return rows.flatMap(row => {
         const { id, revision, note, hash } = decode(row.entry)
-        if (!note || !scopes.has(note.scope)) return []
+        if (!note || !scopes.has(note.scope) || (sharedOnly && note.scope.startsWith('agent:'))) return []
         const file = readText(this.#files.path(id))
         // An editor or a crashed writer cannot turn unreviewed content into memory.
         if (fingerprint(file) !== hash) return []

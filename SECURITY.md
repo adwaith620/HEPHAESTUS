@@ -1,12 +1,12 @@
 # Security policy and trust boundaries
 
-Phase 3 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+Phase 4 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 
 * The CLI opens no listening port. Native operations start the selected local agent over stdio. The mock remains offline. Config files contain identifiers, no shell commands, executable paths to launch or credential fields. Unknown keys fail validation. Prompt content is data.
 * Registry writes use parameterized SQL and name uniqueness. State and event writes share a SQLite transaction. Recovery checks local process existence, with no signal delivered. PID reuse or inadequate visibility can leave stale tasks unresolved.
-* CLI errors and event metadata use fixed codes. No prompt, raw exception, credential file or output is saved to the task store. Names, model identifiers and adapter-reported metadata are persisted. Never enter sensitive values in these fields.
+* CLI errors and event metadata use fixed codes. Individual task rows exclude prompts, raw exceptions and outputs. Workflow reports in the same database retain agent messages and outputs. Names, model identifiers and adapter-reported metadata are persisted. Never enter sensitive values in these fields.
 * The CLI requires an absolute state directory and rejects symlinks at the directory and database leaves. New directories request owner-only Unix permissions. Database contents are plaintext. Use private Windows ACLs or Unix ownership. Parent directories, filesystem races, hard links and same-user processes are outside this protection. Use one local machine per store.
 * The runtime trusts its own code, dependencies, OS account, environment, config file selection, installed native executables and private state directory. Review PATH, any executable override and the current workspace before running native commands. An in-process adapter has the same rights as the CLI. Abort signals are cooperative. The event log is inspectable and mutable by the OS user. Do not treat it as tamper-proof.
 
@@ -23,6 +23,12 @@ Codex requests a read-only sandbox. Antigravity requests its terminal sandbox an
 Only the local interactive CLI can approve a change through the supported interface. Every change has a short-lived challenge and a digest of the preview. The programmatic confirmation callback is trusted host code. Never expose it to a model, remote caller or plugin. Treat Markdown, terminal content and retrieved text as untrusted. The [MCP tools](https://modelcontextprotocol.io/specification/latest/server/tools) are read-only. They rely on a trusted local stdio client and process environment. There is no network endpoint.
 
 File checks and revision hashes detect ordinary edits and conflicts. They cannot defend against hostile parent-directory replacement, a compromised host, direct same-user SQLite edits or arbitrary processes controlling a terminal. A restricted [Node permission model](https://nodejs.org/api/permissions.html) test verifies denial in a test process. It does not certify any native sandbox. Review actual provider file and network access before sharing sensitive notes. Revocation and rollback affect future retrieval only.
+
+## Multi-agent workflows
+
+Treat a workflow file as a request to invoke all listed harnesses and share results on every declared dependency. Verify the file, recipients, quotas and local environment. Never start an unreviewed plan from a third party. The runtime validates the graph and binds each consultation to its configured advisor. Models cannot extend the graph or select arbitrary recipients. The CLI requires explicit team memory opt-in with grants for every participant. It excludes private and agent-specific notes from team retrieval.
+
+The [workflow guide](docs/flow.md) describes limits, evidence and retention. Every report may contain sensitive input echoed by a model. The small credential-pattern filter is not exhaustive. Protect core.sqlite, terminal logs and backups. Parallel workspaces are disposable working directories. They provide no OS security boundary. Native approval controls and local access restrictions remain necessary. Never execute model-generated report text as commands.
 
 ## Gates for future phases
 

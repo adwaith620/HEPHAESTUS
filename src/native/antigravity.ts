@@ -20,7 +20,7 @@ function readSelection(options: Options): Selection {
   return { model, effort: option(options, 'thought_level')?.current }
 }
 
-async function session(proc: NativeProcess, model?: string, run?: Execution) {
+async function session(proc: NativeProcess, model?: string, run?: Execution, cwd = process.cwd()) {
   let active = false
   let id: string
   let output = ''
@@ -50,13 +50,13 @@ async function session(proc: NativeProcess, model?: string, run?: Execution) {
   const { agent } = app.connect(stream)
   const init = await agent.request('initialize', {
     protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
-    clientInfo: { name: 'hephaestus', version: '0.3.0' },
+    clientInfo: { name: 'hephaestus', version: '0.4.0' },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
   const caps = init.agentCapabilities
   const canResume = Boolean(caps?.sessionCapabilities?.resume)
   const sessions = canResume || Boolean(caps?.loadSession)
-  const base: NewSessionRequest = { cwd: process.cwd(), mcpServers: [] }
+  const base: NewSessionRequest = { cwd, mcpServers: [] }
   let options: Options
   if (run?.resume) {
     if (!sessions) throw new Fault('SESSION_UNAVAILABLE')
@@ -115,16 +115,16 @@ export function antigravity(launch?: Launch): Adapter {
   const command = () => launch ?? { file: resolveNative('agy'), args: ['acp', '--sandbox'] }
   return {
     key: 'antigravity',
-    async discover(provider, signal, model) {
+    async discover(provider, signal, model, cwd) {
       if (provider !== 'google') throw new Fault('UNSUPPORTED_PROVIDER')
-      return withNative(command(), signal, async proc => (await session(proc, model)).info)
+      return withNative(command(), signal, async proc => (await session(proc, model, undefined, cwd)).info, cwd)
     },
     async execute(run) {
       return withNative(command(), run.signal, async proc => {
-        const { response } = await session(proc, run.configured.model, run)
+        const { response } = await session(proc, run.configured.model, run, run.cwd)
         if (!response) throw new Fault('INVALID_RESPONSE')
         return response
-      })
+      }, run.cwd)
     },
   }
 }
