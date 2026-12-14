@@ -1,0 +1,6 @@
+{
+  "name": "Forge",
+  "adapter": "mock",
+  "provider": "offline",
+  "model": "mock-v1"
+}

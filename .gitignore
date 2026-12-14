@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.hephaestus/
+*.sqlite*
+*.db*
+*.log
+.env
+.env.*
+*.tsbuildinfo
+.DS_Store

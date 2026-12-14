@@ -1,0 +1,144 @@
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { agentSchema, Fault, type Agent } from './contract.ts'
+import { eventSchema, taskSchema, transition, type Change, type Task } from './lifecycle.ts'
+
+const schema = `
+  CREATE TABLE agents (
+    id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, data TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE tasks (
+    id TEXT PRIMARY KEY, agent TEXT NOT NULL REFERENCES agents(id), data TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE events (
+    seq INTEGER PRIMARY KEY, at TEXT NOT NULL, taskId TEXT NOT NULL REFERENCES tasks(id),
+    agentId TEXT NOT NULL REFERENCES agents(id), state TEXT NOT NULL, error TEXT
+  ) STRICT;
+  CREATE INDEX task_events ON events(taskId, seq);
+  PRAGMA user_version = 1;
+`
+
+function ownerExited(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    // Permission errors and PID reuse are ambiguous. Leave the task alone.
+    return (error as NodeJS.ErrnoException).code === 'ESRCH'
+  }
+}
+
+export class Store {
+  readonly #db: DatabaseSync
+
+  constructor(path: string) {
+    this.#db = new DatabaseSync(path)
+    try {
+      this.#db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF')
+      this.#transaction(() => {
+        const version = this.#db.prepare('PRAGMA user_version').get()?.user_version
+        if (version === 0) {
+          if (this.#db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {
+            throw new Fault('INCOMPATIBLE_STORE')
+          }
+          this.#db.exec(schema)
+        } else if (version !== 1) throw new Fault('INCOMPATIBLE_STORE')
+      })
+    } catch (error) {
+      this.close()
+      throw error
+    }
+  }
+
+  close() { this.#db.close() }
+
+  #transaction<T>(write: () => T): T {
+    this.#db.exec('BEGIN IMMEDIATE')
+    try {
+      const value = write()
+      this.#db.exec('COMMIT')
+      return value
+    } catch (error) {
+      this.#db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  register(agent: Agent) {
+    const valid = agentSchema.parse(agent)
+    const result = this.#db.prepare(
+      'INSERT INTO agents VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING',
+    ).run(valid.id, valid.name, JSON.stringify(valid))
+    if (!result.changes) throw new Fault('DUPLICATE_NAME')
+    return valid
+  }
+
+  agents(): Agent[] {
+    return this.#db.prepare('SELECT data FROM agents ORDER BY name').all()
+      .map(row => agentSchema.parse(JSON.parse(String(row.data))))
+  }
+
+  agent(name: string): Agent {
+    const row = this.#db.prepare('SELECT data FROM agents WHERE name=?').get(name)
+    if (!row) throw new Fault('UNKNOWN_AGENT')
+    return agentSchema.parse(JSON.parse(String(row.data)))
+  }
+
+  enqueue(agent: Agent): Task {
+    const task = taskSchema.parse({
+      id: randomUUID(), agentId: agent.id, owner: process.pid, state: 'queued',
+      requested: { model: agent.model, effort: agent.effort }, configured: null,
+      reported: null, verified: null, error: null,
+    })
+    return this.#transaction(() => {
+      this.#db.prepare('INSERT INTO tasks VALUES (?, ?, ?)').run(task.id, agent.id, JSON.stringify(task))
+      this.#record(task)
+      return task
+    })
+  }
+
+  #record(task: Task) {
+    this.#db.prepare('INSERT INTO events(at,taskId,agentId,state,error) VALUES (?,?,?,?,?)')
+      .run(new Date().toISOString(), task.id, task.agentId, task.state, task.error)
+  }
+
+  task(id: string): Task {
+    const row = this.#db.prepare('SELECT data FROM tasks WHERE id=?').get(id)
+    if (!row) throw new Fault('UNKNOWN_TASK')
+    return taskSchema.parse(JSON.parse(String(row.data)))
+  }
+
+  tasks(): Task[] {
+    return this.#db.prepare('SELECT data FROM tasks ORDER BY rowid').all()
+      .map(row => taskSchema.parse(JSON.parse(String(row.data))))
+  }
+
+  events(id: string) {
+    this.task(id)
+    return this.#db.prepare('SELECT 1 AS version,* FROM events WHERE taskId=? ORDER BY seq')
+      .all(id).map(row => eventSchema.parse(row))
+  }
+
+  change(id: string, change: Change) {
+    return this.#transaction(() => {
+      const task = transition(this.task(id), change)
+      this.#db.prepare('UPDATE tasks SET data=? WHERE id=?').run(JSON.stringify(task), id)
+      this.#record(task)
+      return task
+    })
+  }
+
+  recover(): Task[] {
+    const recovered: Task[] = []
+    for (const task of this.tasks()) {
+      if (!['queued', 'running'].includes(task.state) || !ownerExited(task.owner)) continue
+      try {
+        recovered.push(this.change(task.id, { state: 'interrupted', error: 'OWNER_EXITED' }))
+      } catch (error) {
+        // Another CLI may already have recovered this task.
+        if (!(error instanceof Fault && error.code === 'INVALID_TRANSITION')) throw error
+      }
+    }
+    return recovered
+  }
+}

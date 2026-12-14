@@ -1,0 +1,7 @@
+{
+  "name": "Atlas",
+  "adapter": "mock",
+  "provider": "offline",
+  "model": "mock-v1",
+  "effort": "high"
+}

@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto'
+import {
+  capabilities, Fault, negotiate, parseRegistration, response, safeCode,
+  type Adapter, type Selection,
+} from './contract.ts'
+import type { Store } from './store.ts'
+
+export class Core {
+  readonly #store: Store
+  readonly #adapters = new Map<string, Adapter>()
+
+  constructor(store: Store, adapters: Adapter[]) {
+    this.#store = store
+    for (const adapter of adapters) {
+      if (this.#adapters.has(adapter.key)) throw new Fault('INVALID_CONFIG')
+      this.#adapters.set(adapter.key, adapter)
+    }
+  }
+
+  #adapter(key: string) {
+    const adapter = this.#adapters.get(key)
+    if (!adapter) throw new Fault('UNKNOWN_ADAPTER')
+    return adapter
+  }
+
+  async discover(key: string, provider: string, signal = new AbortController().signal) {
+    const adapter = this.#adapter(key)
+    try {
+      const result = capabilities.safeParse(await adapter.discover(provider, signal))
+      if (!result.success) throw new Fault('INVALID_CAPABILITIES')
+      return result.data
+    } catch (error) {
+      throw new Fault(safeCode(error, 'ADAPTER_FAILED'))
+    }
+  }
+
+  async register(input: unknown, signal = new AbortController().signal) {
+    const config = parseRegistration(input)
+    negotiate(await this.discover(config.adapter, config.provider, signal), config)
+    signal.throwIfAborted()
+    return this.#store.register({ ...config, id: randomUUID() })
+  }
+
+  async run(name: string, prompt: string, signal = new AbortController().signal) {
+    if (typeof prompt !== 'string' || !prompt.trim()) throw new Fault('INVALID_PROMPT')
+    const agent = Object.freeze(this.#store.agent(name))
+    const { id, requested } = this.#store.enqueue(agent)
+    const cancel = () => ({ task: this.#store.change(id, { state: 'cancelled' }), output: null })
+    let reported: Selection | null = null
+    let output: string
+    try {
+      if (signal.aborted) return cancel()
+      const info = await this.discover(agent.adapter, agent.provider, signal)
+      if (signal.aborted) return cancel()
+      const configured = Object.freeze(negotiate(info, requested))
+      this.#store.change(id, { state: 'running', configured })
+      const result = response.safeParse(await this.#adapter(agent.adapter).execute({
+        taskId: id, agent, configured, prompt, signal,
+      }))
+      if (signal.aborted) return cancel()
+      if (!result.success) throw new Fault('INVALID_RESPONSE')
+      reported = result.data.reported
+      if (reported && (reported.model !== requested.model ||
+        (requested.effort !== undefined && reported.effort !== undefined &&
+          reported.effort !== requested.effort))) {
+        throw new Fault('SELECTION_MISMATCH')
+      }
+      output = result.data.output
+    } catch (error) {
+      if (signal.aborted) return cancel()
+      const code = safeCode(error, 'ADAPTER_FAILED')
+      return {
+        task: this.#store.change(id, { state: 'failed', error: code, reported }),
+        output: null,
+      }
+    }
+    return { task: this.#store.change(id, { state: 'succeeded', reported }), output }
+  }
+}

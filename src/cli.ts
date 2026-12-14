@@ -1,0 +1,85 @@
+import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+import { Fault, safeCode } from './contract.ts'
+import { Core } from './core.ts'
+import { mock } from './mock.ts'
+import { Store } from './store.ts'
+
+const help = `Hephaestus · offline foundation
+  capabilities <adapter> <provider>   Discover supported settings
+  register <file.json>                Add a named agent
+  agents                              List registrations
+  run <name> <prompt>                 Run one task (use - to read stdin)
+  tasks                               List tasks
+  task <id>                           Inspect state and configuration
+  events <id>                         Read the task's event log
+  recover                             Mark tasks with exited owners interrupted
+  help                                Show this help`
+
+function openStore() {
+  const home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+  if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
+  mkdirSync(home, { recursive: true, mode: 0o700 })
+  const file = join(home, 'core.sqlite')
+  const existing = lstatSync(file, { throwIfNoEntry: false })
+  if (lstatSync(home).isSymbolicLink() || (existing && !existing.isFile())) {
+    throw new Fault('INVALID_CONFIG')
+  }
+  return new Store(file)
+}
+
+function config(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
+  } catch {
+    throw new Fault('CONFIG_UNREADABLE')
+  }
+}
+
+async function main([command, ...args]: string[]) {
+  if (!command || command === '--help' || command === 'help') return console.log(help)
+  const arity = new Map(Object.entries({
+    capabilities: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
+  }))
+  if (arity.get(command) !== args.length) throw new Fault('USAGE')
+
+  const store = openStore()
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+  try {
+    const core = new Core(store, [mock])
+    const { signal } = controller
+    const [first = '', second = ''] = args
+    let result: unknown
+    switch (command) {
+      case 'capabilities': result = await core.discover(first, second, signal); break
+      case 'register': result = await core.register(config(first), signal); break
+      case 'agents': result = store.agents(); break
+      case 'tasks': result = store.tasks(); break
+      case 'task': result = store.task(first); break
+      case 'events': result = store.events(first); break
+      case 'recover': result = store.recover(); break
+      case 'run': {
+        const prompt = second === '-' ? readFileSync(0, 'utf8') : second
+        const run = await core.run(first, prompt, signal)
+        if (run.task.state !== 'succeeded') process.exitCode = signal.aborted ? 130 : 1
+        result = run
+        break
+      }
+    }
+    console.log(JSON.stringify(result, null, 2))
+  } finally {
+    process.off('SIGINT', stop)
+    process.off('SIGTERM', stop)
+    store.close()
+  }
+}
+
+main(process.argv.slice(2)).catch(error => {
+  const code = safeCode(error, 'STORE_ERROR')
+  console.error(JSON.stringify({ error: code }))
+  process.exitCode = code === 'USAGE' ? 2 : 1
+})

@@ -1,0 +1,31 @@
+# Writing an adapter
+
+Use [Adapter](../src/contract.ts) and the [offline example](../src/mock.ts). This is an in-process TypeScript interface. It is still evolving. Protocol-specific framing, SDKs, authentication and process management belong behind this interface.
+
+1. Choose a unique adapter key. Implement `discover(provider, signal)` with concrete model IDs and exact accepted effort tokens per model. Report cancellation, streaming and session support truthfully. An empty effort list means no explicit effort can be selected. Reject unsupported providers. Do not invent a menu when discovery fails.
+2. Implement `execute({taskId, agent, configured, prompt, signal})`. Use the validated selection unchanged. Never infer effort from the prompt or silently switch provider. Respect abort and finish cleanup before settling. Return `{ output, reported }` where reported is null or a model ID and optional effort in a selection object. Copying configured into reported is valid only for the deterministic mock that implements its own selection.
+3. Map known errors to `Fault` codes, including `QUOTA_EXHAUSTED`. Other exceptions become `ADAPTER_FAILED`. Exception text must stay private. Never interpret model text as configuration, authorization or proof of completion.
+4. Supply the reviewed adapter in the composition root, for example `new Core(store, [mock, myAdapter])`. Users select an allowlisted key. Never import an arbitrary module from registration data. The CLI currently wires only the mock.
+5. Test with synthetic fixtures. Cover unsupported settings at registration and dispatch, missing and contradictory reports, malformed payloads, cancellation, safe errors, quota exhaustion, permission denial and process cleanup where applicable. Keep network calls out of CI. Use explicit opt-in before any live verification.
+
+## Single-task workflow example
+
+```ts
+import { Core } from './src/core.ts'
+import { mock } from './src/mock.ts'
+import { Store } from './src/store.ts'
+
+const store = new Store(':memory:')
+try {
+  const core = new Core(store, [mock])
+  const agent = await core.register({
+    name: 'Local', adapter: 'mock', provider: 'offline', model: 'mock-v1',
+  })
+  const { task } = await core.run(agent.name, 'Check the dispatch path')
+  console.log(store.events(task.id))
+} finally {
+  store.close()
+}
+```
+
+The Phase 1 execute method returns a final response. Before wiring native adapters, extend the contract for session handles, typed deltas, permission decisions and explicit cleanup deadlines. Treat all adapter code as trusted executable code. Isolate untrusted extensions out of process before loading them.
