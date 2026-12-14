@@ -4,7 +4,9 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 2 · Native harnesses.** Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Shared memory, multi-agent workflows and Studio are [planned](docs/roadmap.md).
+**Phase 3 · Shared AI Brain.** Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
+
+Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Multi-agent workflows and Studio are [planned](docs/roadmap.md).
 
 ## Run locally
 
@@ -34,7 +36,7 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 ## Operate the CLI
 
-* Run `node src/cli.ts help` for the full command list. Commands emit JSON except help and `stream`, which emits JSON Lines. Usage errors exit 2, failures exit 1 and aborted runs exit 130.
+* Run `node src/cli.ts help` for the full command list. Most commands emit JSON. `stream` emits JSON Lines, memory edits use an interactive preview and `brain mcp` uses stdio. Usage errors exit 2, failures exit 1 and aborted runs exit 130.
 * Use `node src/cli.ts run Forge -` to read a prompt from stdin. Command-line arguments can appear in shell history.
 * State lives in `~/.hephaestus/core.sqlite`. Set `HEPHAESTUS_HOME` to an absolute, private local directory for a separate registry. Keep it outside repositories and synced vaults.
 * Run `node src/cli.ts recover` after a crash. It marks abandoned tasks interrupted when the local owner process is known to have exited. It never retries a task. Use `tasks` to inspect the result.
@@ -44,6 +46,7 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 | Question | Reference |
 | --- | --- |
+| How do I share and revise Markdown notes? | [Shared AI Brain](docs/brain.md) |
 | What is installed and what still needs proof? | [Integration feasibility](docs/feasibility.md) |
 | How do task states, protocols and event logs fit together? | [Architecture](docs/architecture.md) |
 | Why TypeScript, SQLite and a single package? | [Decision records](docs/decisions.md) |

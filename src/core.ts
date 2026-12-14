@@ -3,13 +3,16 @@ import {
   capabilities, Fault, negotiate, parseRegistration, response, safeCode,
   type Adapter, type Selection,
 } from './contract.ts'
+import { withContext, type MemoryReader } from './brain/search.ts'
 import type { Store } from './store.ts'
 
 export class Core {
   readonly #store: Store
+  readonly #memory: MemoryReader | undefined
   readonly #adapters = new Map<string, Adapter>()
 
-  constructor(store: Store, adapters: Adapter[]) {
+  constructor(store: Store, adapters: Adapter[], memory?: MemoryReader) {
+    this.#memory = memory
     this.#store = store
     for (const adapter of adapters) {
       if (this.#adapters.has(adapter.key)) throw new Fault('INVALID_CONFIG')
@@ -56,9 +59,10 @@ export class Core {
       if (resume && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')
       if (signal.aborted) return cancel()
       const configured = Object.freeze(negotiate(info, requested))
+      const notes = this.#memory?.search(agent, prompt) ?? []
       this.#store.change(id, { state: 'running', configured })
       const result = response.safeParse(await this.#adapter(agent.adapter).execute({
-        taskId: id, agent, configured, prompt, signal,
+        taskId: id, agent, configured, prompt: withContext(prompt, notes), signal,
         ...(resume && { resume }), ...(options.onDelta && { onDelta: options.onDelta }),
       }))
       if (signal.aborted) return cancel()

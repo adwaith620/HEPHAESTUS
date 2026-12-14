@@ -1,6 +1,6 @@
 # Security policy and trust boundaries
 
-Phase 2 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+Phase 3 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 
@@ -15,6 +15,14 @@ Phase 2 is a local development release. For a suspected vulnerability, use GitHu
 The [native bridge](docs/native.md) runs reviewed binaries directly with fixed arguments and an environment allowlist. Native credentials, extensions, network traffic and history remain under the harness's control. Native discovery can initialize services and open empty sessions. Use trusted workspaces, hooks and MCP servers only. CLI registration is a local user action and a configuration may select a real provider. Review it before use.
 
 Codex requests a read-only sandbox. Antigravity requests its terminal sandbox and rejects advertised auto or accept-edits modes. Neither adapter grants approval requests. Native pre-authorized tools can still act within their own policies. Session IDs are sensitive metadata. SQLite checks identity and workspace before resume. It cannot detect activity in another client or direct changes to the OS account. Cancellation sends the native interrupt when available and terminates a stuck direct child after a grace period. Detached descendants and remote work may outlive the client. Verify native state after interruption.
+
+## Shared memory
+
+[Shared AI Brain](docs/brain.md) requires a user-selected local vault and an explicit reader allowlist. Set environment variables yourself in a trusted shell. Do not load them from untrusted projects. Keep the vault and its plaintext revision ledger out of agent workspaces, Git and live database sync. The CLI blocks configured vault and workspace overlap before native dispatch. Use restrictive OS permissions, trusted parent directories and separate accounts for untrusted code.
+
+Only the local interactive CLI can approve a change through the supported interface. Every change has a short-lived challenge and a digest of the preview. The programmatic confirmation callback is trusted host code. Never expose it to a model, remote caller or plugin. Treat Markdown, terminal content and retrieved text as untrusted. The [MCP tools](https://modelcontextprotocol.io/specification/latest/server/tools) are read-only. They rely on a trusted local stdio client and process environment. There is no network endpoint.
+
+File checks and revision hashes detect ordinary edits and conflicts. They cannot defend against hostile parent-directory replacement, a compromised host, direct same-user SQLite edits or arbitrary processes controlling a terminal. A restricted [Node permission model](https://nodejs.org/api/permissions.html) test verifies denial in a test process. It does not certify any native sandbox. Review actual provider file and network access before sharing sensitive notes. Revocation and rollback affect future retrieval only.
 
 ## Gates for future phases
 

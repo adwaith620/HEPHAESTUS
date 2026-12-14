@@ -50,7 +50,7 @@ async function session(proc: NativeProcess, model?: string, run?: Execution) {
   const { agent } = app.connect(stream)
   const init = await agent.request('initialize', {
     protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
-    clientInfo: { name: 'hephaestus', version: '0.2.0' },
+    clientInfo: { name: 'hephaestus', version: '0.3.0' },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
   const caps = init.agentCapabilities

@@ -6,9 +6,11 @@ import { Core } from './core.ts'
 import { codex } from './native/codex.ts'
 import { antigravity } from './native/antigravity.ts'
 import { mock } from './mock.ts'
+import { command as brainCommand, openVault, permitted } from './brain/commands.ts'
+import { assertSeparateWorkspace } from './brain/files.ts'
 import { Store } from './store.ts'
 
-const help = `Hephaestus · native bridge
+const help = `Hephaestus · Shared AI Brain
   capabilities <adapter> <provider> [model]   Discover supported settings
   register <file.json>                Add a named agent
   agents                              List registrations
@@ -19,6 +21,12 @@ const help = `Hephaestus · native bridge
   task <id>                           Inspect state and configuration
   events <id>                         Read the task's event log
   recover                             Mark tasks with exited owners interrupted
+  brain put <id> <category> <scope> <body-file>
+  brain history|forget|adopt|recover <id>
+  brain rollback <id> <revision>
+  brain search <agent> <query>
+  brain read <agent> <id>
+  brain mcp <agent>                   Serve read-only memory over stdio
   help                                Show this help`
 
 function openStore() {
@@ -46,15 +54,25 @@ async function main([command, ...args]: string[]) {
   const arity = new Map(Object.entries({
     capabilities: args.length === 3 ? 3 : 2, resume: 2, stream: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
   }))
-  if (arity.get(command) !== args.length) throw new Fault('USAGE')
+  if (command !== 'brain' && arity.get(command) !== args.length) throw new Fault('USAGE')
 
+  // Check even for ungranted agents, before any native discovery process starts.
+  if (process.env.HEPHAESTUS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
+    assertSeparateWorkspace(process.env.HEPHAESTUS_VAULT)
+  }
   const store = openStore()
+  if (command === 'brain') {
+    try { return await brainCommand(store, args) }
+    finally { store.close() }
+  }
   const controller = new AbortController()
   const stop = () => controller.abort()
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  let vault: ReturnType<typeof openVault> | undefined
   try {
-    const core = new Core(store, [mock, codex(), antigravity()])
+    const adapters = [mock, codex(), antigravity()]
+    const core = new Core(store, adapters)
     const { signal } = controller
     const [first = '', second = ''] = args
     let result: unknown
@@ -73,7 +91,15 @@ async function main([command, ...args]: string[]) {
         const agentId = command === 'resume' ? store.task(first).agentId : undefined
         const name = agentId ? store.agents().find(agent => agent.id === agentId)?.name : first
         if (!name) throw new Fault('UNKNOWN_AGENT')
-        const run = await core.run(name, prompt, signal, {
+        let runtime = core
+        if (process.env.HEPHAESTUS_VAULT && process.env.HEPHAESTUS_READERS) {
+          const allowed = permitted(store)
+          if (allowed.includes(store.agent(name).id)) {
+            vault = openVault()
+            runtime = new Core(store, adapters, vault.reader(allowed))
+          }
+        }
+        const run = await runtime.run(name, prompt, signal, {
           ...(command === 'resume' && { resumeFrom: first }),
           ...(command === 'stream' && {
             onDelta: (text: string) => console.log(JSON.stringify({ type: 'delta', text })),
@@ -87,6 +113,7 @@ async function main([command, ...args]: string[]) {
     }
     console.log(JSON.stringify(result, null, 2))
   } finally {
+    vault?.close()
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
     store.close()
