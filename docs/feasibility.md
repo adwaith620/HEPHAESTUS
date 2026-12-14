@@ -1,5 +1,7 @@
 # Integration assessment · 14 December 2026
 
+This is the Phase 0 baseline. See [Phase 2 live evidence](native.md#verification-record) for subsequent findings, including the local agy executable outside PATH.
+
 Local Windows observations use version, help, status and readiness commands only. No model requests, authenticated workflow tests or quota checks. No credentials were read from configuration files. Local readiness says nothing about other machines. Recheck official terms, account eligibility, provider routing and installed protocol versions before each integration.
 
 | Candidate | Observed or documented interface | Gate before enabling |

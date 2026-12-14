@@ -1,14 +1,20 @@
 # Security policy and trust boundaries
 
-Phase 1 is a local development foundation. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+Phase 2 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 
-* The CLI starts no server or native agent. Only the built-in mock is registered. Config files contain identifiers, no shell commands, executable paths to launch or credential fields. Unknown keys fail validation. Prompt content is data.
+* The CLI opens no listening port. Native operations start the selected local agent over stdio. The mock remains offline. Config files contain identifiers, no shell commands, executable paths to launch or credential fields. Unknown keys fail validation. Prompt content is data.
 * Registry writes use parameterized SQL and name uniqueness. State and event writes share a SQLite transaction. Recovery checks local process existence, with no signal delivered. PID reuse or inadequate visibility can leave stale tasks unresolved.
 * CLI errors and event metadata use fixed codes. No prompt, raw exception, credential file or output is saved to the task store. Names, model identifiers and adapter-reported metadata are persisted. Never enter sensitive values in these fields.
 * The CLI requires an absolute state directory and rejects symlinks at the directory and database leaves. New directories request owner-only Unix permissions. Database contents are plaintext. Use private Windows ACLs or Unix ownership. Parent directories, filesystem races, hard links and same-user processes are outside this protection. Use one local machine per store.
-* The runtime trusts its own code, dependencies, OS account, environment, config file selection and private state directory. An in-process adapter has the same rights as the CLI. Abort signals are cooperative. The event log is inspectable and mutable by the OS user. Do not treat it as tamper-proof.
+* The runtime trusts its own code, dependencies, OS account, environment, config file selection, installed native executables and private state directory. Review PATH, any executable override and the current workspace before running native commands. An in-process adapter has the same rights as the CLI. Abort signals are cooperative. The event log is inspectable and mutable by the OS user. Do not treat it as tamper-proof.
+
+## Native execution
+
+The [native bridge](docs/native.md) runs reviewed binaries directly with fixed arguments and an environment allowlist. Native credentials, extensions, network traffic and history remain under the harness's control. Native discovery can initialize services and open empty sessions. Use trusted workspaces, hooks and MCP servers only. CLI registration is a local user action and a configuration may select a real provider. Review it before use.
+
+Codex requests a read-only sandbox. Antigravity requests its terminal sandbox and rejects advertised auto or accept-edits modes. Neither adapter grants approval requests. Native pre-authorized tools can still act within their own policies. Session IDs are sensitive metadata. SQLite checks identity and workspace before resume. It cannot detect activity in another client or direct changes to the OS account. Cancellation sends the native interrupt when available and terminates a stuck direct child after a grace period. Detached descendants and remote work may outlive the client. Verify native state after interruption.
 
 ## Gates for future phases
 

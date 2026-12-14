@@ -23,8 +23,10 @@ export const capabilities = z.strictObject({
   streaming: z.boolean(),
   sessions: z.boolean(),
 })
+export const sessionId = z.string().regex(/^[a-zA-Z0-9_-]{1,180}$/)
 export const response = z.strictObject({
   output: z.string(),
+  sessionId: sessionId.optional(),
   reported: selection.nullable(),
 })
 
@@ -35,15 +37,19 @@ export type Response = z.infer<typeof response>
 
 export interface Adapter {
   readonly key: string
-  discover(provider: string, signal: AbortSignal): Promise<Capabilities>
+  discover(provider: string, signal: AbortSignal, model?: string): Promise<Capabilities>
   execute(request: {
     taskId: string
     agent: Readonly<Agent>
     configured: Readonly<Selection>
     prompt: string
     signal: AbortSignal
+    resume?: string
+    onDelta?: (text: string) => void
   }): Promise<Response>
 }
+
+export type Execution = Parameters<Adapter['execute']>[0]
 
 export const errors = z.enum([
   'INVALID_CONFIG', 'INVALID_PROMPT', 'UNKNOWN_AGENT', 'DUPLICATE_NAME',
@@ -51,7 +57,9 @@ export const errors = z.enum([
   'UNSUPPORTED_EFFORT', 'INVALID_CAPABILITIES', 'INVALID_RESPONSE',
   'SELECTION_MISMATCH', 'QUOTA_EXHAUSTED', 'ADAPTER_FAILED',
   'UNKNOWN_TASK', 'INVALID_TRANSITION', 'INCOMPATIBLE_STORE',
-  'OWNER_EXITED', 'USAGE', 'CONFIG_UNREADABLE', 'STORE_ERROR',
+  'NATIVE_MISSING', 'AUTH_REQUIRED', 'PERMISSION_DENIED', 'PROTOCOL_ERROR',
+  'NATIVE_EXITED', 'STARTUP_TIMEOUT', 'INCOMPLETE_TURN', 'SESSION_UNAVAILABLE',
+  'SESSION_BUSY', 'OWNER_EXITED', 'USAGE', 'CONFIG_UNREADABLE', 'STORE_ERROR',
 ])
 export type Code = z.infer<typeof errors>
 

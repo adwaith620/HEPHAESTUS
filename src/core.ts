@@ -23,10 +23,10 @@ export class Core {
     return adapter
   }
 
-  async discover(key: string, provider: string, signal = new AbortController().signal) {
+  async discover(key: string, provider: string, signal = new AbortController().signal, model?: string) {
     const adapter = this.#adapter(key)
     try {
-      const result = capabilities.safeParse(await adapter.discover(provider, signal))
+      const result = capabilities.safeParse(await adapter.discover(provider, signal, model))
       if (!result.success) throw new Fault('INVALID_CAPABILITIES')
       return result.data
     } catch (error) {
@@ -36,26 +36,30 @@ export class Core {
 
   async register(input: unknown, signal = new AbortController().signal) {
     const config = parseRegistration(input)
-    negotiate(await this.discover(config.adapter, config.provider, signal), config)
+    negotiate(await this.discover(config.adapter, config.provider, signal, config.model), config)
     signal.throwIfAborted()
     return this.#store.register({ ...config, id: randomUUID() })
   }
 
-  async run(name: string, prompt: string, signal = new AbortController().signal) {
+  async run(name: string, prompt: string, signal = new AbortController().signal,
+    options: { resumeFrom?: string, onDelta?: (text: string) => void } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new Fault('INVALID_PROMPT')
     const agent = Object.freeze(this.#store.agent(name))
-    const { id, requested } = this.#store.enqueue(agent)
+    const { id, requested, sessionId: resume } = this.#store.enqueue(agent, options.resumeFrom)
     const cancel = () => ({ task: this.#store.change(id, { state: 'cancelled' }), output: null })
     let reported: Selection | null = null
+    let sessionId: string | undefined
     let output: string
     try {
       if (signal.aborted) return cancel()
-      const info = await this.discover(agent.adapter, agent.provider, signal)
+      const info = await this.discover(agent.adapter, agent.provider, signal, agent.model)
+      if (resume && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')
       if (signal.aborted) return cancel()
       const configured = Object.freeze(negotiate(info, requested))
       this.#store.change(id, { state: 'running', configured })
       const result = response.safeParse(await this.#adapter(agent.adapter).execute({
         taskId: id, agent, configured, prompt, signal,
+        ...(resume && { resume }), ...(options.onDelta && { onDelta: options.onDelta }),
       }))
       if (signal.aborted) return cancel()
       if (!result.success) throw new Fault('INVALID_RESPONSE')
@@ -65,6 +69,8 @@ export class Core {
           reported.effort !== requested.effort))) {
         throw new Fault('SELECTION_MISMATCH')
       }
+      sessionId = result.data.sessionId
+      if (resume && sessionId !== resume) throw new Fault('SESSION_UNAVAILABLE')
       output = result.data.output
     } catch (error) {
       if (signal.aborted) return cancel()
@@ -74,6 +80,6 @@ export class Core {
         output: null,
       }
     }
-    return { task: this.#store.change(id, { state: 'succeeded', reported }), output }
+    return { task: this.#store.change(id, { state: 'succeeded', reported, ...(sessionId && { sessionId }) }), output }
   }
 }

@@ -4,11 +4,11 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 1 · Offline foundation.** Register named agents, discover capabilities, run individual mock tasks and inspect their history across restarts. The only adapter is a deterministic mock. It returns a byte count and never calls a model. Native harnesses, shared memory, multi-agent workflows and Studio are [planned](docs/roadmap.md).
+**Phase 2 · Native harnesses.** Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Shared memory, multi-agent workflows and Studio are [planned](docs/roadmap.md).
 
 ## Run locally
 
-Use Git, npm and a maintained [Node.js](https://nodejs.org/en/download) 24 or 26 release (minimum 24.12 or 26.4 respectively). No API key, vault, account or global tool installation is required. Install dependencies once. All commands below work from the checkout.
+Use Git, npm and a maintained [Node.js](https://nodejs.org/en/download) 24 or 26 release (minimum 24.12 or 26.4 respectively). The offline walkthrough needs no API key, vault or agent account. Install dependencies once. All commands below work from the checkout.
 
 ```sh
 git clone https://github.com/adwaith620/HEPHAESTUS.git
@@ -23,7 +23,7 @@ node src/cli.ts run Atlas "Check this local task"
 node src/cli.ts tasks
 ```
 
-The run returns a task and a mock receipt. Copy the task's `id` into the next commands in place of `TASK_ID`.
+The mock adapter returns a task and a mock receipt. Copy the task's `id` into the next commands in place of `TASK_ID`.
 
 ```sh
 node src/cli.ts task TASK_ID
@@ -34,11 +34,11 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 ## Operate the CLI
 
-* Run `node src/cli.ts help` for the full command list. Commands emit JSON except help. Usage errors exit 2, failures exit 1 and aborted runs exit 130.
+* Run `node src/cli.ts help` for the full command list. Commands emit JSON except help and `stream`, which emits JSON Lines. Usage errors exit 2, failures exit 1 and aborted runs exit 130.
 * Use `node src/cli.ts run Forge -` to read a prompt from stdin. Command-line arguments can appear in shell history.
 * State lives in `~/.hephaestus/core.sqlite`. Set `HEPHAESTUS_HOME` to an absolute, private local directory for a separate registry. Keep it outside repositories and synced vaults.
 * Run `node src/cli.ts recover` after a crash. It marks abandoned tasks interrupted when the local owner process is known to have exited. It never retries a task. Use `tasks` to inspect the result.
-* The registry stores names and selection metadata. The event log stores transitions and error codes. Prompts and output text are transient. Read the [security model](SECURITY.md) before adding adapters.
+* The registry stores names and selection metadata. The event log stores transitions and error codes. Hephaestus does not store prompts or output text. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
 
 ## Engineering guide
 

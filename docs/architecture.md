@@ -1,6 +1,6 @@
 # Architecture and protocol boundaries
 
-Phase 0 design, 14 December 2026. Phase 1 contains only the local registry, single-task engine, event log, mock adapter and CLI. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
+Updated through Phase 2. The CLI and Core support single tasks with mock, Codex and Antigravity adapters. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
 CLI   [later Studio and MCP clients]
@@ -11,7 +11,7 @@ Core  ---> Registry and task store (local SQLite)
  |         - state change + matching event in one transaction
  v
 Adapter contract ----> mock
-                  ...> native harness via its own protocol
+                 +---> Codex App Server or Antigravity ACP
                   ...> explicitly selected API endpoint
 ```
 
@@ -19,7 +19,7 @@ The engine decides what may run, what state it is in and what evidence was recor
 
 ## Identity and negotiation
 
-A registration has a generated UUID, unique case-insensitive ASCII name, adapter key, provider key, exact model ID and optional effort. Registering the same adapter under different names creates distinct identities. A run binds to one identity. Phase 1 keeps registrations immutable. Future revisions must snapshot instructions, role, sandbox and workspace, session, limits and memory grants per run.
+A registration has a generated UUID, unique case-insensitive ASCII name, adapter key, provider key, exact model ID and optional effort. Registering the same adapter under different names creates distinct identities. A run binds to one identity. The registry keeps registrations immutable. Future revisions must snapshot instructions, role, sandbox and workspace, session, limits and memory grants per run.
 
 [Adapter contract](adapters.md) describes discovery, cancellation and errors. Validate shape and negotiate exact membership on registration and again before dispatch. Keep these evidence levels separate.
 
@@ -28,7 +28,7 @@ A registration has a generated UUID, unique case-insensitive ASCII name, adapter
 | requested | Original explicit model and optional effort |
 | configured | Selection actually passed to the adapter, null before dispatch |
 | reported | Metadata returned by the adapter, null if absent |
-| verified | Reserved for independent evidence, always null in Phase 1 |
+| verified | Reserved for independent evidence, always null in Phase 2 |
 
 A conflicting report fails execution. A missing report remains unknown. Never infer an upstream model from an executable name, reassign an unavailable selection or impose a hidden generation budget.
 
@@ -39,7 +39,7 @@ queued  -> running | cancelled | failed | interrupted
 running -> succeeded | cancelled | failed | interrupted
 ```
 
-Create a task and queued event before rechecking capabilities. A running transition binds the negotiated selection. Success means the adapter returned normally with an accepted response. It proves neither correctness of the work nor a model's identity. Cancellation is cooperative. Failure records a stable code. An unexpected process exit leaves running or queued state visible. Explicit recovery checks for a dead local owner PID before marking interrupted. Never replay side effects automatically. Terminal states have no exits. Retries should create linked attempts in a later version.
+Create a task and queued event before rechecking capabilities. A running transition binds the negotiated selection. Success means the adapter returned normally with an accepted response. It proves neither correctness of the work nor a model's identity. Cancellation is cooperative. Failure records a stable code. A native process exit without completion fails the task. If the CLI itself exits abruptly, running or queued state remains visible. Explicit recovery checks for a dead local owner PID before marking interrupted. Never replay side effects automatically. Terminal states have no exits. Retries should create linked attempts in a later version.
 
 Each task event is a persisted structured log record. The JSON shape below illustrates a transition, with IDs shortened for readability.
 
@@ -49,9 +49,9 @@ Each task event is a persisted structured log record. The JSON shape below illus
 
 Sequence is globally increasing in one database. Use sequence for ordering, UTC time for display. The previous event for the task identifies the source state. A guarded update and insert commit together. Missing tasks and invalid transitions fail closed. Version the database independently from the event format. No prompts, provider streams or exception text enter events.
 
-## Protocol plan
+## Protocols and planned extensions
 
-* Codex uses native app-server over local stdio. Generate types against tested versions. Initialize before listing models or starting a thread, bind a turn to a thread, map deltas and completion separately, forward approval requests and interrupt on cancellation. Capture the native thread identifier for explicit resume. Fail if the process exits without terminal evidence.
+* Codex uses native app-server over local stdio. Validate the subset of frames used against versioned schemas. Initialize before listing models or starting a thread, bind a turn to a thread, map deltas and completion separately, decline approval requests and interrupt on cancellation. Capture the native thread identifier for explicit resume. Fail if the process exits without terminal evidence.
 * ACP is an agent connection. Negotiate protocol and client capabilities on initialize. Create or load a session only when supported, inspect config options, prompt, route updates and permission requests by session, and cancel explicitly. Deny unsupported permission requests. Never promise resume or effort based on protocol name.
 * MCP is a tool boundary. Expose scoped read, status and consultation tools first. Keep personal memory writes behind separate user intent and an approval tied to exact bytes, scope and prior revision. An MCP caller cannot self-authorize.
 * Later messages add workflow, task, session, sender, recipient, type, scope, status, timestamp, artifact references and correlation ID. Validate a discriminated payload before routing. Check sender grants and recipient scope, deduplicate, reject cycles and enforce depth, time, consultation and concurrency budgets. Suspend a waiting worker without holding the advisor's execution slot. Resume its own session with the correlated reply.

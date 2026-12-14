@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { realpathSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { agentSchema, Fault, type Agent } from './contract.ts'
 import { eventSchema, taskSchema, transition, type Change, type Task } from './lifecycle.ts'
@@ -84,13 +85,26 @@ export class Store {
     return agentSchema.parse(JSON.parse(String(row.data)))
   }
 
-  enqueue(agent: Agent): Task {
+  enqueue(agent: Agent, resumedFrom?: string): Task {
+    const workspace = createHash('sha256').update(realpathSync.native(process.cwd())).digest('hex')
     const task = taskSchema.parse({
-      id: randomUUID(), agentId: agent.id, owner: process.pid, state: 'queued',
+      id: randomUUID(), agentId: agent.id, workspace, resumedFrom, owner: process.pid, state: 'queued',
       requested: { model: agent.model, effort: agent.effort }, configured: null,
       reported: null, verified: null, error: null,
     })
     return this.#transaction(() => {
+      // Claim the session inside the same write transaction as the queued event.
+      if (resumedFrom !== undefined) {
+        const previous = this.task(resumedFrom)
+        if (previous.state !== 'succeeded' || previous.agentId !== agent.id ||
+            previous.workspace !== workspace || !previous.sessionId) throw new Fault('SESSION_UNAVAILABLE')
+        const busy = this.#db.prepare(`
+          SELECT 1 FROM tasks WHERE agent=? AND json_extract(data,'$.sessionId')=?
+          AND json_extract(data,'$.state') IN ('queued','running') LIMIT 1
+        `).get(agent.id, previous.sessionId)
+        if (busy) throw new Fault('SESSION_BUSY')
+        task.sessionId = previous.sessionId
+      }
       this.#db.prepare('INSERT INTO tasks VALUES (?, ?, ?)').run(task.id, agent.id, JSON.stringify(task))
       this.#record(task)
       return task

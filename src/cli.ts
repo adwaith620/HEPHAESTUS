@@ -3,14 +3,18 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { Fault, safeCode } from './contract.ts'
 import { Core } from './core.ts'
+import { codex } from './native/codex.ts'
+import { antigravity } from './native/antigravity.ts'
 import { mock } from './mock.ts'
 import { Store } from './store.ts'
 
-const help = `Hephaestus · offline foundation
-  capabilities <adapter> <provider>   Discover supported settings
+const help = `Hephaestus · native bridge
+  capabilities <adapter> <provider> [model]   Discover supported settings
   register <file.json>                Add a named agent
   agents                              List registrations
   run <name> <prompt>                 Run one task (use - to read stdin)
+  resume <task-id> <prompt>           Continue a successful native task
+  stream <name> <prompt>              Run with live JSON Lines output
   tasks                               List tasks
   task <id>                           Inspect state and configuration
   events <id>                         Read the task's event log
@@ -40,7 +44,7 @@ function config(path: string): unknown {
 async function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === 'help') return console.log(help)
   const arity = new Map(Object.entries({
-    capabilities: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
+    capabilities: args.length === 3 ? 3 : 2, resume: 2, stream: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
   }))
   if (arity.get(command) !== args.length) throw new Fault('USAGE')
 
@@ -50,22 +54,33 @@ async function main([command, ...args]: string[]) {
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   try {
-    const core = new Core(store, [mock])
+    const core = new Core(store, [mock, codex(), antigravity()])
     const { signal } = controller
     const [first = '', second = ''] = args
     let result: unknown
     switch (command) {
-      case 'capabilities': result = await core.discover(first, second, signal); break
+      case 'capabilities': result = await core.discover(first, second, signal, args[2]); break
       case 'register': result = await core.register(config(first), signal); break
       case 'agents': result = store.agents(); break
       case 'tasks': result = store.tasks(); break
       case 'task': result = store.task(first); break
       case 'events': result = store.events(first); break
       case 'recover': result = store.recover(); break
+      case 'stream':
+      case 'resume':
       case 'run': {
         const prompt = second === '-' ? readFileSync(0, 'utf8') : second
-        const run = await core.run(first, prompt, signal)
+        const agentId = command === 'resume' ? store.task(first).agentId : undefined
+        const name = agentId ? store.agents().find(agent => agent.id === agentId)?.name : first
+        if (!name) throw new Fault('UNKNOWN_AGENT')
+        const run = await core.run(name, prompt, signal, {
+          ...(command === 'resume' && { resumeFrom: first }),
+          ...(command === 'stream' && {
+            onDelta: (text: string) => console.log(JSON.stringify({ type: 'delta', text })),
+          }),
+        })
         if (run.task.state !== 'succeeded') process.exitCode = signal.aborted ? 130 : 1
+        if (command === 'stream') return console.log(JSON.stringify({ type: 'result', ...run }))
         result = run
         break
       }

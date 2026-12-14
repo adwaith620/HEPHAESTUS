@@ -1,0 +1,94 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { accessSync, constants, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { delimiter, isAbsolute, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { Fault } from '../contract.ts'
+
+export type Launch = { file: string, args: string[] }
+
+export function resolveNative(name: 'codex' | 'agy'): string {
+  const override = process.env[name === 'agy' ? 'HEPHAESTUS_AGY' : 'HEPHAESTUS_CODEX']
+  const filename = process.platform === 'win32' ? name + '.exe' : name
+  const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)
+  if (name === 'agy') dirs.push(join(homedir(), '.gemini', 'bin'))
+  for (const file of override !== undefined ? [override] : dirs.map(dir => join(dir, filename))) {
+    if (!isAbsolute(file) || (process.platform === 'win32' && !/\.exe$/i.test(file))) continue
+    try {
+      accessSync(file, constants.X_OK)
+      if (statSync(file).isFile()) return file
+    } catch { /* Try the next absolute PATH entry. */ }
+  }
+  throw new Fault('NATIVE_MISSING')
+}
+
+function environment() {
+  // Session credentials stay in the native harness. Do not forward unrelated API keys.
+  const allowed = /^(path|pathext|home|userprofile|username|user|systemroot|windir|comspec|appdata|localappdata|programfiles(?:\(x86\))?|programdata|temp|tmp|tmpdir|lang|lc_all|shell|xdg_(config|cache|data|runtime)_home|xdg_runtime_dir|codex_home|https?_proxy|no_proxy|ssl_cert_file)$/i
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => allowed.test(name)))
+}
+
+export function nativeError(error: unknown) {
+  if (error instanceof Fault) return error
+  const info = error instanceof Error ? error.message : JSON.stringify(error)
+  if (error instanceof Error && 'code' in error && error.code === -32000) return new Fault('AUTH_REQUIRED')
+  if (/quota|usage.?limit|rate.?limit|resource.exhausted|\b429\b/i.test(info ?? '')) return new Fault('QUOTA_EXHAUSTED')
+  if (/unauth|auth(?:entication)? required|sign.in|log.in|\b401\b|-32000/i.test(info ?? '')) return new Fault('AUTH_REQUIRED')
+  if (/permission denied|forbidden|\b403\b/i.test(info ?? '')) return new Fault('PERMISSION_DENIED')
+  if (/modelNotFound/i.test(info ?? '')) return new Fault('UNSUPPORTED_MODEL')
+  return new Fault('ADAPTER_FAILED')
+}
+
+export interface NativeProcess {
+  child: ChildProcessWithoutNullStreams
+  ready: (interrupt: () => void | Promise<void>) => void
+  fail: (error: Fault) => void
+}
+
+// One process per operation. The deadline covers negotiation only, never generation.
+export async function withNative<T>(launch: Launch, signal: AbortSignal,
+  run: (context: NativeProcess) => Promise<T>): Promise<T> {
+  signal.throwIfAborted()
+  const child = spawn(launch.file, launch.args, {
+    shell: false, windowsHide: true, env: environment(), stdio: 'pipe',
+  })
+  const closed = new Promise<void>(resolve => child.once('close', () => resolve()))
+  const failure = Promise.withResolvers<never>()
+  const fail = failure.reject
+  child.stderr.resume()
+  child.on('error', () => fail(new Fault('NATIVE_MISSING')))
+  child.stdin.on('error', () => fail(new Fault('NATIVE_EXITED')))
+  child.stdout.on('error', () => fail(new Fault('NATIVE_EXITED')))
+  child.stdout.once('end', () => fail(new Fault('NATIVE_EXITED')))
+  child.once('close', () => fail(new Fault('NATIVE_EXITED')))
+  const startup = setTimeout(() => fail(new Fault('STARTUP_TIMEOUT')), 45000)
+  let interrupt: (() => void | Promise<void>) | undefined
+  const ready = (cancel: () => void | Promise<void>) => {
+    signal.throwIfAborted()
+    clearTimeout(startup)
+    interrupt = cancel
+  }
+  const abort = () => fail(new Fault('INCOMPLETE_TURN'))
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    return await Promise.race([failure.promise, run({ child, ready, fail })])
+  } catch (error) {
+    if (interrupt) {
+      // Flush the protocol cancellation before closing stdin, even on a slow pipe.
+      await Promise.race([interrupt(), delay(500, undefined, { ref: false })]).catch(() => {})
+    }
+    throw nativeError(error)
+  } finally {
+    signal.removeEventListener('abort', abort)
+    clearTimeout(startup)
+    child.stdin.end()
+    const wait = () => Promise.race([closed, delay(1500, undefined, { ref: false })])
+    await wait()
+    if (child.exitCode === null && child.signalCode === null && child.pid) {
+      child.kill('SIGKILL')
+      await wait()
+    }
+    child.stdout.destroy()
+    child.stderr.destroy()
+  }
+}
