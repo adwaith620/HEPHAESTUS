@@ -1,13 +1,13 @@
 # Security policy and trust boundaries
 
-Phase 6 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+Phase 7 is a local release candidate. Read the [audit findings and remaining risks](docs/audit.md). For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 
 * Only the explicit Studio command opens a listening port. Native operations start the selected local agent over stdio. The mock remains offline. Config files contain identifiers, no shell commands, executable paths to launch or credential fields. Unknown keys fail validation. Prompt content is data.
 * Registry writes use parameterized SQL and name uniqueness. State and event writes share a SQLite transaction. Recovery checks local process existence, with no signal delivered. PID reuse or inadequate visibility can leave stale tasks unresolved.
 * CLI errors and event metadata use fixed codes. Individual task rows exclude prompts, raw exceptions and outputs. Workflow reports in the same database retain agent messages and outputs. Names, model identifiers and adapter-reported metadata are persisted. Never enter sensitive values in these fields.
-* The CLI requires an absolute state directory and rejects symlinks at the directory and database leaves. New directories request owner-only Unix permissions. Database contents are plaintext. Use private Windows ACLs or Unix ownership. Parent directories, filesystem races, hard links and same-user processes are outside this protection. Use one local machine per store.
+* The CLI requires an absolute state directory. It rejects symlinks at the directory leaf and checks database files and SQLite sidecars for links before opening. New directories request owner-only Unix permissions. Databases and [snapshots](docs/release.md) contain plaintext. Use private Windows ACLs or Unix ownership. Parent directories, filesystem races and same-user processes remain trusted. Use one local machine per store.
 * The runtime trusts its own code, dependencies, OS account, environment, config file selection, installed native executables and private state directory. Review PATH, any executable override and the current workspace before running native commands. An in-process adapter has the same rights as the CLI. Abort signals are cooperative. The event log is inspectable and mutable by the OS user. Do not treat it as tamper-proof.
 
 ## Studio

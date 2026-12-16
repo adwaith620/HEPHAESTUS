@@ -136,7 +136,7 @@ function Runs({ state, notify, refresh, resume }: Props & { resume: (target: Des
               Cancel task
             </button>
           )}
-          {picked.sessionId && !picked.workflowId && picked.state === 'succeeded' && (
+          {picked.hasSession && !picked.workflowId && picked.state === 'succeeded' && (
             <button className="primary" onClick={() => resume({ name: who(state, picked.agentId), resume: task })}>
               Resume in chat
             </button>
@@ -310,7 +310,7 @@ function App() {
           <span className={offline ? 'light down' : 'light'} />
           <div>
             {offline ? 'Disconnected' : 'Local engine'}
-            <small>Studio v0.6.0</small>
+            <small>Studio v{state.release}</small>
           </div>
         </div>
       </aside>

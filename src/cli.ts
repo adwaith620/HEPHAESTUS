@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { stateHome, doctor, backup, restore } from './maintenance.ts'
 import { isAbsolute, join } from 'node:path'
 import { Fault, safeCode } from './contract.ts'
 import { Core } from './core.ts'
@@ -16,6 +16,9 @@ import { flowCommand } from './flow/commands.ts'
 import { Store } from './store.ts'
 
 const help = `Hephaestus · multi-agent workflows
+  doctor                              Inspect local prerequisites and state
+  backup <new-directory>              Snapshot offline state and approved memory
+  restore <backup> <new-home>         Verify and restore into a fresh directory
   studio [workspace]                  Start the private local graphical interface
   capabilities <adapter> <provider> [model]   Discover supported settings
   register <file.json>                Add a named agent
@@ -40,7 +43,7 @@ const help = `Hephaestus · multi-agent workflows
   brain mcp <agent>                   Serve read-only memory over stdio
   help                                Show this help`
 
-function openStore(home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')) {
+function openStore(home = stateHome()) {
   if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const file = join(home, 'core.sqlite')
@@ -61,12 +64,21 @@ function config(path: string): unknown {
 
 async function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === 'help') return console.log(help)
+  if (command === 'doctor' && !args.length) return console.log(JSON.stringify(doctor(), null, 2))
+  if (command === 'backup' || command === 'restore') {
+    if (args.length !== (command === 'backup' ? 1 : 2)) throw new Fault('USAGE')
+    try {
+      const result = command === 'backup' ? await backup(stateHome(), args[0]!, process.env.HEPHAESTUS_VAULT)
+        : await restore(args[0]!, args[1]!)
+      return console.log(JSON.stringify(result))
+    } catch (e) { throw new Fault(safeCode(e, 'BACKUP_INVALID')) }
+  }
   const adapters = [mock, codex(), antigravity(), claude(), hermes(), genericAcp(), compatible()]
   if (command === 'studio') {
     if (args.length > 1) throw new Fault('USAGE')
     if (args[0]) process.chdir(args[0])
     const { serveStudio } = await import('./studio/server.ts')
-    const home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+    const home = stateHome()
     const store = openStore(home)
     try {
       const studio = await serveStudio(store, adapters, join(home, 'StudioVault'))

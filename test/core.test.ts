@@ -28,7 +28,7 @@ test('registry creates independent identities, enforces uniqueness and binds cas
 test('strict configuration and discovery reject unknown fields and unsupported settings', async t => {
   const { core, store } = setup(t)
   for (const [patch, code] of [
-    [{ apiKey: 'do-not-keep' }, 'INVALID_CONFIG'],
+    [{ apiKey: 'sample' }, 'INVALID_CONFIG'],
     [{ name: 'a;exit' }, 'INVALID_CONFIG'],
     [{ adapter: 'native' }, 'UNKNOWN_ADAPTER'],
     [{ provider: 'remote' }, 'UNSUPPORTED_PROVIDER'],

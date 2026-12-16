@@ -4,14 +4,17 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 6 · Hephaestus Studio.** Connect agents, design workflows, chat with your team and review Markdown memory changes in a local browser. [Open the Studio guide](docs/studio.md).
+**Phase 7 · 0.7.0-rc.1** is a source release candidate for local evaluation. See the [installation and recovery guide](docs/release.md), [security audit](docs/audit.md) and [benchmarks](docs/performance.md). The npm package remains private.
+
+With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 
 ```sh
-npm ci --ignore-scripts
+npm run setup
+npm run doctor
 npm run studio
 ```
 
-Open the private launch link printed in the terminal. Use **Agents → New agent → Offline mock** to try Studio without a provider account.
+Open the private launch link printed in the terminal. Use **Agents → New agent → Offline mock** to try Studio without a provider account. [Open the Studio guide](docs/studio.md).
 
 ![Hephaestus Studio workflow designer](docs/studio.png)
 
@@ -30,7 +33,7 @@ Use Git, npm and a maintained [Node.js](https://nodejs.org/en/download) 24 or 26
 ```sh
 git clone https://github.com/adwaith620/HEPHAESTUS.git
 cd HEPHAESTUS
-npm ci --ignore-scripts
+npm run setup
 npm run verify
 node src/cli.ts capabilities mock offline
 node src/cli.ts register examples/atlas.json
@@ -62,6 +65,8 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 | Question | Reference |
 | --- | --- |
+| How do I upgrade, back up or restore local data? | [Release guide](docs/release.md) |
+| What changed and which licenses apply? | [Changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md) |
 | How do I connect a CLI, ACP agent or API? | [Provider guide](docs/providers.md) |
 | How do I orchestrate agents or retry a failed step? | [Workflow guide](docs/flow.md) |
 | How do I share and revise Markdown notes? | [Shared AI Brain](docs/brain.md) |

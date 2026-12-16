@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Fault } from '../contract.ts'
+import { confidential } from '../privacy.ts'
 import { readText, VaultFiles } from './files.ts'
 import {
   change, decode, digest, edited, fingerprint, markdown, record, type Revision,
@@ -89,7 +90,7 @@ export class Vault {
       `).all()
       return rows.flatMap(row => {
         const { id, revision, note, hash } = decode(row.entry)
-        if (!note || !scopes.has(note.scope) || (sharedOnly && note.scope.startsWith('agent:'))) return []
+        if (!note || !scopes.has(note.scope) || (sharedOnly && note.scope.startsWith('agent:')) || confidential(note.body)) return []
         const file = readText(this.#files.path(id))
         // An editor or a crashed writer cannot turn unreviewed content into memory.
         if (fingerprint(file) !== hash) return []
@@ -126,6 +127,7 @@ export class Vault {
           .get(id, request.target)
         if (!selected) throw new Fault('MEMORY_NOT_FOUND')
         next = decode(selected.entry).note
+        if (next && confidential(next.body)) throw new Fault('INVALID_MEMORY')
         if (!next && !before) throw new Fault('MEMORY_CONFLICT')
         break
       }

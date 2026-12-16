@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { databaseFiles } from './privacy.ts'
 import { snapshot, type Workflow } from './flow/model.ts'
 import { agentSchema, Fault, type Agent } from './contract.ts'
 import { eventSchema, taskSchema, transition, type Change, type Task } from './lifecycle.ts'
@@ -32,8 +33,10 @@ function ownerExited(pid: number) {
 
 export class Store {
   readonly #db: DatabaseSync
+  #cache?: { key: string, value: ReturnType<Store['readTimeline']> }
 
   constructor(path: string) {
+    if (path !== ':memory:') databaseFiles(path)
     this.#db = new DatabaseSync(path)
     try {
       this.#db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF')
@@ -78,10 +81,27 @@ export class Store {
   }
 
   timeline(workspace: string) {
-    const flows = this.#db.prepare("SELECT id FROM workflows WHERE json_extract(data,'$.workspace')=? ORDER BY rowid DESC")
+    // data_version changes on other connections, total_changes on this one.
+    const key = [workspace, this.#db.prepare('PRAGMA data_version').get()?.data_version,
+      this.#db.prepare('SELECT total_changes() n').get()?.n].join(':')
+    if (this.#cache?.key === key) return structuredClone(this.#cache.value)
+    const value = this.readTimeline(workspace)
+    // Running workflows still need owner liveness checks even if there are no writes.
+    if (!value.flows.some(f => f.state === 'running')) this.#cache = { key, value: structuredClone(value) }
+    return value
+  }
+
+  private readTimeline(workspace: string) {
+    const flows = this.#db.prepare(`SELECT id,json_extract(data,'$.started') started,
+      json_extract(data,'$.state') state,json_extract(data,'$.error') error
+      FROM workflows WHERE json_extract(data,'$.workspace')=? ORDER BY rowid DESC`)
       .all(workspace).map(row => {
-        const { id, started, state, error } = this.flow(String(row.id))
-        return { id, started, state, error }
+        const id = String(row.id)
+        if (row.state === 'running') {
+          const { started, state, error } = this.flow(id)
+          return { id, started, state, error }
+        }
+        return { id, started: String(row.started), state: String(row.state), error: row.error ? String(row.error) : null }
       })
     // Parallel tasks run in disposable directories. Scope those through the parent workflow.
     const tasks = this.#db.prepare(`SELECT t.data, MIN(e.at) AS started

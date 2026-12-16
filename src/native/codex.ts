@@ -1,3 +1,4 @@
+import { version } from '../version.ts'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Fault, sessionId, type Adapter, type Capabilities, type Execution } from '../contract.ts'
@@ -43,7 +44,7 @@ async function connect(proc: NativeProcess) {
       fail(error instanceof Fault ? error : new Fault('PROTOCOL_ERROR'))
     }
   })
-  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version: '0.6.0' } })
+  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version } })
   send({ method: 'initialized', params: {} })
   return rpc
 }

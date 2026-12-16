@@ -1,6 +1,8 @@
 # Contributing
 
-Start with the [quick start](README.md#run-locally). Use a current Node 24 or 26 patch, install with `npm ci --ignore-scripts` and run `npm run verify` from the project root. The suite uses disposable stores, a mock adapter and scripted protocol peers. Run [live tests](docs/native.md#live-tests) separately with explicit approval. It requires no external service. Run `npm audit` separately when reviewing dependencies.
+Start with the [quick start](README.md#run-locally). Run `npm run setup`, `npm run verify` and `npm run release:check` from the project root. The offline suite uses disposable stores, a mock adapter and scripted protocol peers. Run one test file with `node --test test/release.test.ts`. Run [live tests](docs/native.md#live-tests) separately with explicit approval.
+
+Report OS, Node version, expected behavior, actual error code and a minimal synthetic example. Add a regression test for the changed behavior. For performance changes include [before and after measurements](docs/performance.md). For dependency changes review the lockfile, run `npm audit` and `npm audit signatures`, and update [third-party notices](THIRD_PARTY_NOTICES.md). Follow the [release rehearsal](docs/release.md) before proposing a candidate.
 
 Keep changes small and include regression tests. Explain changed behavior and any trust-boundary changes in the pull request. Update [decisions](docs/decisions.md) for architecture changes. Review the [adapter guide](docs/adapters.md) before proposing a provider. Keep CI offline after installation. Never commit personal configuration, databases, native binaries, provider transcripts or credentials.
 

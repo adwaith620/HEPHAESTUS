@@ -1,6 +1,7 @@
+import { version } from '../version.ts'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, ndJsonStream, PROTOCOL_VERSION, type NewSessionRequest, type SessionConfigOption } from '@agentclientprotocol/sdk'
-import { Fault, identifier, sessionId, type Adapter, type Capabilities, type Execution, type Selection } from '../contract.ts'
+import { Fault, identifier, sessionId, type Adapter, type Capabilities, type Connected, type Execution, type Selection } from '../contract.ts'
 import { withNative, type Launch, type NativeProcess } from './process.ts'
 
 type Options = SessionConfigOption[] | null | undefined
@@ -27,7 +28,8 @@ function readSelection(options: Options): Selection {
   return { model, effort: option(options, 'thought_level')?.current }
 }
 
-async function session(proc: NativeProcess, key: string, model?: string, run?: Execution, cwd = process.cwd()) {
+async function session(proc: NativeProcess, key: string, model?: string, context?: Connected, cwd = process.cwd()) {
+  let run: Execution | undefined
   let active = false
   let id: string
   let output = ''
@@ -62,7 +64,7 @@ async function session(proc: NativeProcess, key: string, model?: string, run?: E
   const { agent } = app.connect(stream)
   const init = await agent.request('initialize', {
     protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
-    clientInfo: { name: 'hephaestus', version: '0.6.0' },
+    clientInfo: { name: 'hephaestus', version },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
   const caps = init.agentCapabilities
@@ -70,9 +72,9 @@ async function session(proc: NativeProcess, key: string, model?: string, run?: E
   const sessions = canResume || Boolean(caps?.loadSession)
   const base: NewSessionRequest = { cwd, mcpServers: [] }
   let options: Options
-  if (run?.resume) {
+  if (context?.resume) {
     if (!sessions) throw new Fault('SESSION_UNAVAILABLE')
-    id = run.resume
+    id = context.resume
     const request = { ...base, sessionId: id }
     const restored = canResume ? await agent.request('session/resume', request)
       : await agent.request('session/load', request)
@@ -107,7 +109,8 @@ async function session(proc: NativeProcess, key: string, model?: string, run?: E
     models: ids.map(value => ({ id: value, efforts: value === models.current ? efforts : [] })),
     streaming: true, cancellation: true, sessions,
   }
-  if (!run) return { info }
+  if (!context) return { info }
+  run = context.prepare(info)
   const mode = option(options, 'mode')
   // Some clients (including OpenCode) start in a write-capable build mode.
   // Only move to an explicitly advertised plan mode. Never auto-approve.
@@ -132,17 +135,19 @@ async function session(proc: NativeProcess, key: string, model?: string, run?: E
 }
 
 export function acpAdapter(key: string, command: (provider: string) => Launch): Adapter {
+  async function executeConnected(context: Connected) {
+    return withNative(command(context.agent.provider), context.signal, async proc => {
+      const { response } = await session(proc, key, context.agent.model, context, context.cwd)
+      if (!response) throw new Fault('INVALID_RESPONSE')
+      return response
+    }, context.cwd)
+  }
   return {
     key,
+    executeConnected,
     async discover(provider, signal, model, cwd) {
       return withNative(command(provider), signal, async proc => (await session(proc, key, model, undefined, cwd)).info, cwd)
     },
-    async execute(run) {
-      return withNative(command(run.agent.provider), run.signal, async proc => {
-        const { response } = await session(proc, key, run.configured.model, run, run.cwd)
-        if (!response) throw new Fault('INVALID_RESPONSE')
-        return response
-      }, run.cwd)
-    },
+    execute: run => executeConnected({ ...run, prepare: () => run }),
   }
 }

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +43,7 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
   const files = await assets()
   const runtime = createRuntime(store, adapters, localVault)
   const token = randomBytes(32).toString('hex')
+  const expected = Buffer.from('Bearer ' + token)
   let host = ''
   let busy = 0
   const active = new Set<Promise<void>>()
@@ -69,7 +70,8 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
       return
     }
     if (req.method !== 'POST' || !path.startsWith('/api/')) return deny(404)
-    if (req.headers.origin !== 'http://' + host || req.headers.authorization !== 'Bearer ' + token ||
+    const supplied = Buffer.from(req.headers.authorization ?? '')
+    if (req.headers.origin !== 'http://' + host || supplied.length !== expected.length || !timingSafeEqual(supplied, expected) ||
         req.headers['content-type'] !== 'application/json' ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return deny(403)
     const action = path.slice(5)

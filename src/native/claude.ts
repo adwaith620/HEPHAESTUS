@@ -28,7 +28,8 @@ function settings(provider: string) {
     if (!base || !token) throw new Fault('PROVIDER_UNCONFIGURED')
     return { env, gateway: endpoint(env.ANTHROPIC_BASE_URL + '/v1', token) }
   }
-  if (!token && process.env.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY
+  const key = process.env.ANTHROPIC_API_KEY
+  if (!token && key) env.ANTHROPIC_API_KEY = key
   return { env }
 }
 

@@ -1,0 +1,151 @@
+import { createHash } from 'node:crypto'
+import { createReadStream, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { Fault } from './contract.ts'
+import { databaseFiles } from './privacy.ts'
+import { readText, VaultFiles } from './brain/files.ts'
+import { decode, fingerprint, markdown } from './brain/model.ts'
+import { resolveNative } from './native/process.ts'
+import { version } from './version.ts'
+
+export const stateHome = () => process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+
+const hash = z.string().regex(/^[a-f0-9]{64}$/)
+const format = z.strictObject({
+  format: z.literal(1), created: z.iso.datetime(), version: z.string(), core: hash, ledger: hash.nullable(),
+})
+const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false })
+function directory(path: string) {
+  if (!isAbsolute(path) || !exists(path)?.isDirectory()) throw new Fault('UNSAFE_PATH')
+}
+
+function fresh(path: string) {
+  if (!isAbsolute(path) || exists(path)) throw new Fault('UNSAFE_PATH')
+  mkdirSync(path, { mode: 0o700 })
+}
+
+async function checksum(path: string) {
+  const stat = exists(path)
+  if (!stat?.isFile() || stat.nlink !== 1) throw new Fault('UNSAFE_PATH')
+  const sum = createHash('sha256')
+  for await (const part of createReadStream(path)) sum.update(part)
+  return sum.digest('hex')
+}
+
+function inspect<T>(path: string, use: (db: DatabaseSync) => T) {
+  databaseFiles(path)
+  if (!exists(path)) throw new Fault('BACKUP_INVALID')
+  const db = new DatabaseSync(path, { readOnly: true })
+  try {
+    db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000')
+    if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
+        db.prepare('PRAGMA foreign_key_check').get()) throw new Fault('BACKUP_INVALID')
+    return use(db)
+  } finally { db.close() }
+}
+
+function snapshot(source: string, destination: string, ledger = false) {
+  inspect(source, db => {
+    const schema = db.prepare('PRAGMA user_version').get()?.user_version
+    if (schema !== 1 && (ledger || schema !== 2)) throw new Fault('INCOMPATIBLE_STORE')
+    if (ledger) {
+      if (db.prepare('SELECT 1 FROM revisions WHERE pending=1 LIMIT 1').get()) throw new Fault('MEMORY_PENDING')
+    } else {
+      if (db.prepare("SELECT 1 FROM tasks WHERE json_extract(data,'$.state') IN ('queued','running') LIMIT 1").get() ||
+        (schema === 2 && db.prepare("SELECT 1 FROM workflows WHERE json_extract(data,'$.state')='running' LIMIT 1").get())) {
+        throw new Fault('SESSION_BUSY')
+      }
+    }
+    db.prepare('VACUUM INTO ?').run(destination)
+  })
+}
+
+// Only approved, ledger-backed Markdown belongs to this backup. Never traverse
+// unrelated Obsidian folders or trust file names supplied in a manifest.
+function notes(ledger: string, files: VaultFiles, restore: boolean) {
+  return inspect(ledger, db => {
+    const rows = db.prepare(`SELECT r.entry, r.id, r.version FROM revisions r
+      JOIN (SELECT id, MAX(version) v FROM revisions GROUP BY id) h ON r.id=h.id AND r.version=h.v`)
+    let count = 0
+    for (const row of rows.iterate()) {
+      const entry = decode(row.entry)
+      if (entry.id !== row.id || entry.revision !== row.version) throw new Fault('BACKUP_INVALID')
+      const path = files.path(entry.id)
+      if (restore && entry.note) {
+        const body = markdown(entry.id, entry.revision, entry.note)!
+        writeFileSync(path, body, { mode: 0o600, flag: 'wx', flush: true })
+      }
+      if (fingerprint(readText(path)) !== entry.hash) throw new Fault('MEMORY_CONFLICT')
+      if (entry.note) count++
+    }
+    return count
+  })
+}
+
+export async function backup(home: string, target: string, vault?: string) {
+  directory(home)
+  const local = join(home, 'StudioVault')
+  const root = vault || (exists(local) ? local : undefined)
+  fresh(target)
+  const core = join(target, 'core.sqlite')
+  snapshot(join(home, 'core.sqlite'), core)
+  const ledger = join(target, 'revisions.sqlite')
+  let count = 0
+  if (root) {
+    directory(root)
+    directory(join(root, 'Hephaestus'))
+    directory(join(root, 'Hephaestus', '.history'))
+    const files = new VaultFiles(root)
+    snapshot(files.ledger, ledger, true)
+    count = notes(ledger, files, false)
+  }
+  const manifest = { format: 1, created: new Date().toISOString(), version,
+    core: await checksum(core), ledger: root ? await checksum(ledger) : null }
+  writeFileSync(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: 'wx', flush: true })
+  return { backedUp: true, vault: !!root, notes: count }
+}
+
+export async function restore(source: string, home: string) {
+  directory(source)
+  const file = join(source, 'manifest.json')
+  if (!exists(file)?.isFile() || exists(file)!.size > 4096) throw new Fault('BACKUP_INVALID')
+  const manifest = format.parse(JSON.parse(readFileSync(file, 'utf8')))
+  const core = join(source, 'core.sqlite')
+  const ledger = join(source, 'revisions.sqlite')
+  for (const db of manifest.ledger ? [core, ledger] : [core]) {
+    if (['-wal', '-journal', '-shm'].some(suffix => exists(db + suffix))) throw new Fault('BACKUP_INVALID')
+  }
+  if (manifest.core !== await checksum(core) || (manifest.ledger && manifest.ledger !== await checksum(ledger))) {
+    throw new Fault('BACKUP_INVALID')
+  }
+  fresh(home)
+  let count = 0
+  if (manifest.ledger) {
+    const root = join(home, 'StudioVault')
+    fresh(root)
+    const files = new VaultFiles(root)
+    snapshot(ledger, files.ledger, true)
+    count = notes(files.ledger, files, true)
+  }
+  // Write the core last. Normal startup performs any compatible schema migration.
+  snapshot(core, join(home, 'core.sqlite'))
+  return { restored: true, vault: !!manifest.ledger, notes: count }
+}
+
+export function doctor() {
+  const home = stateHome()
+  const file = join(home, 'core.sqlite')
+  if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
+  if (exists(home)) directory(home)
+  const schema = exists(file) ? inspect(file, db => db.prepare('PRAGMA user_version').get()?.user_version) : null
+  if (schema !== null && schema !== 1 && schema !== 2) throw new Fault('INCOMPATIBLE_STORE')
+  const binaries = (['git', 'codex', 'agy', 'claude', 'hermes'] as const).map(name => {
+    try { resolveNative(name); return [name, true] }
+    catch { return [name, false] }
+  })
+  return { version, node: process.version, platform: process.platform, arch: process.arch,
+    schema, vaultConfigured: !!process.env.HEPHAESTUS_VAULT, binariesFound: Object.fromEntries(binaries) }
+}

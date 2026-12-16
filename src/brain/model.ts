@@ -1,3 +1,4 @@
+import { confidential } from '../privacy.ts'
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { z } from 'zod'
@@ -16,9 +17,10 @@ const scope = z.union([
 ])
 const body = z.string().min(1).transform(text => text.replaceAll('\r\n', '\n').replace(/\n+$/, ''))
   .refine(value => value.trim().length > 0 && Buffer.byteLength(value) <= 120 * 1024 &&
-  !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value) &&
-  !/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-|gh[pousr]_)[\w-]{20,}|\bBearer\s+\S{12,}/i.test(value))
-export const note = z.strictObject({ category, scope, body })
+  !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value))
+// New credential rules must not make older ledgers impossible to inspect or correct.
+const storedNote = z.strictObject({ category, scope, body })
+export const note = storedNote.extend({ body: body.refine(value => !confidential(value)) })
 export type Note = z.infer<typeof note>
 const revision = z.number().int().positive()
 export const change = z.discriminatedUnion('action', [
@@ -53,7 +55,7 @@ export function edited(id: string, version: number, prior: Note | null, file: st
 }
 
 export const record = z.strictObject({
-  id: z.string(), revision, note: note.nullable(), previous: z.string().nullable(),
+  id: z.string(), revision, note: storedNote.nullable(), previous: z.string().nullable(),
   at: z.iso.datetime(), action: z.enum(['put', 'forget', 'rollback', 'adopt']),
   target: revision.nullable(), actor: z.literal('local-user'),
   authorization: z.string().length(64), hash: z.string().length(64).nullable(),

@@ -8,6 +8,8 @@ Use [Adapter](../src/contract.ts) and the [offline example](../src/mock.ts). Thi
 4. Supply the reviewed adapter in the composition root, for example `new Core(store, [mock, myAdapter])`. Users select an allowlisted key. Never import an arbitrary module from registration data. The CLI wires the offline mock, [native bridge](native.md) and [additional providers](providers.md).
 5. Test with synthetic fixtures. Cover unsupported settings at registration and dispatch, missing and contradictory reports, malformed payloads, cancellation, safe errors, quota exhaustion, permission denial and process cleanup where applicable. Keep network calls out of CI. Use explicit opt-in before any live verification.
 
+Session-based adapters can also implement `executeConnected(context)`. Core prefers it when available. Open the selected native session, pass its freshly discovered capabilities to `context.prepare(info)` once and use the returned execution object for that session. Propagate rejection before sending a prompt. See the [ACP implementation](../src/native/acp.ts). Registration still calls discovery separately.
+
 ## Single-task workflow example
 
 ```ts

@@ -1,3 +1,4 @@
+import { confidential } from '../privacy.ts'
 import { randomUUID } from 'node:crypto'
 import { Fault, type Agent } from '../contract.ts'
 import type { Core } from '../core.ts'
@@ -16,10 +17,6 @@ const workerFormat = [
   'If blocked, pause and invoke consult with {"type":"consult","question":"specific question","findings":"relevant facts","attempted":"what you tried"}.',
   'Do not guess missing information. Use consult only when needed.',
 ].join(' ')
-
-export function confidential(text: string) {
-  return /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-|gh[pousr]_)[\w-]{20,}|\bBearer\s+\S{12,}/i.test(text)
-}
 
 export async function runStep(store: Store, core: Core, run: Workflow, step: Step, row: Result,
   cwd: string, signal: AbortSignal) {

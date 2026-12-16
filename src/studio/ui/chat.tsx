@@ -79,7 +79,7 @@ export function Chat({
         else if ('text' in packet) update({ output: item.output + packet.text, state: 'running' })
         else {
           const { output, task } = packet.result
-          if (task.state === 'succeeded' && task.sessionId) sessions.current.set(name, task.id)
+          if (task.state === 'succeeded' && task.hasSession) sessions.current.set(name, task.id)
           update({
             state: task.state,
             output: output ?? '',

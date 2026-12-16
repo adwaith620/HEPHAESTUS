@@ -55,6 +55,8 @@ for (const type of ['codex', 'antigravity', 'hermes', 'acp'] as const) {
     assert.deepEqual(deltas, ['hello'])
     assert.equal(next.task.resumedFrom, run.task.id)
     assert.match(log(), type === 'codex' ? /thread\/resume/ : /session\/load/)
+    // Two registrations, one fresh turn and one resume. No second ACP negotiation per turn.
+    if (type !== 'codex') assert.equal(log().split('\n').filter(line => line === 'initialize').length, 4)
   })
 
   test(type + ' sends protocol cancellation and cleans up the peer', { timeout: 15000 }, async t => {

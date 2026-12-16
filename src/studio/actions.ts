@@ -9,7 +9,9 @@ import { Core } from '../core.ts'
 import { resolveNative } from '../native/process.ts'
 import type { Store } from '../store.ts'
 import { runFlow } from '../flow/engine.ts'
-import { confidential } from '../flow/dialogue.ts'
+import { confidential, redact } from '../privacy.ts'
+import { version } from '../version.ts'
+import type { Task } from '../lifecycle.ts'
 import { plan, summary, workspace } from '../flow/model.ts'
 import { assertSeparateWorkspace } from '../brain/files.ts'
 import { permitted } from '../brain/commands.ts'
@@ -34,7 +36,7 @@ async function changes() {
       windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024,
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GIT_TERMINAL_PROMPT: '0' },
     })
-    return stdout.replace(/\b(?:sk-|gh[pousr]_)[\w-]{20,}|\bBearer\s+\S{12,}/gi, '[redacted]')
+    return redact(stdout)
   }
   try {
     const status = await invoke('status', '--short', '--branch', '--', '.')
@@ -44,7 +46,11 @@ async function changes() {
   } catch { throw new Fault('GIT_UNAVAILABLE') }
 }
 
-export type ChatEvent = { id: string } | { text: string } | { result: Awaited<ReturnType<Core['run']>> }
+function publicTask<T extends Task>({ sessionId, owner: _owner, workspace: _path, ...task }: T) {
+  return { ...task, hasSession: !!sessionId }
+}
+
+export type ChatEvent = { id: string } | { text: string } | { result: { output: string | null, task: ReturnType<typeof publicTask<Task>> } }
 
 export function createRuntime(store: Store, adapters: Adapter[], localVault?: string) {
   const cwd = realpathSync.native(process.cwd())
@@ -98,7 +104,9 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
       const items = settings.list()
       const agents = store.agents()
       const allowed = permitted(store)
+      const { tasks, flows } = store.timeline(scope)
       return {
+        release: version,
         workspace: basename(cwd), path: cwd, version: process.version,
         adapters: adapters.map(a => a.key), agents, vault: root ?? null, localVault: localVault ?? null,
         categories: note.shape.category.options, project: project(),
@@ -108,7 +116,7 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
           const saved = savedPlan.parse(item.data)
           return { ...saved, spec: plan(saved.spec) }
         }),
-        active: [...jobs.keys()], ...store.timeline(scope),
+        active: [...jobs.keys()], flows, tasks: tasks.map(publicTask),
       }
     },
     team(data: unknown) {
@@ -145,7 +153,12 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
       settings.save('flow:' + draft.name, { ...draft, spec })
       return true
     },
-    flow(data: unknown) { return summary(flowFor(data)) },
+    flow(data: unknown) {
+      const { owner: _owner, workspace: _path, ...report } = summary(flowFor(data))
+      for (const message of report.messages) message.sessionId = null
+      for (const step of report.results) for (const turn of step.turns) turn.sessionId = null
+      return report
+    },
     stop(data: unknown) {
       const flow = flowFor(data)
       return store.cancelFlow(flow.id)
@@ -217,7 +230,7 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
           onQueued: taskId => { id = taskId; jobs.set(id, job); emit({ id }) },
           onDelta: text => emit({ text }),
         })
-      emit({ result })
+      emit({ result: { output: result.output, task: publicTask(result.task) } })
     } finally { jobs.delete(id) }
   }
   return {

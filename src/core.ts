@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   capabilities, Fault, negotiate, parseRegistration, response, safeCode,
-  type Adapter, type Selection,
+  type Adapter, type Capabilities, type Execution, type Selection,
 } from './contract.ts'
 import { withContext, type MemoryReader } from './brain/search.ts'
 import type { Store } from './store.ts'
@@ -58,19 +58,31 @@ export class Core {
     try {
       options.onQueued?.(id)
       if (signal.aborted) return cancel()
-      const info = await this.discover(agent.adapter, agent.provider, signal, agent.model, options.flow?.cwd)
-      if ((resume || options.flow?.requireSession) && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')
-      if (signal.aborted) return cancel()
-      const configured = Object.freeze(negotiate(info, requested))
-      const notes = resume && options.flow ? [] : this.#memory?.search(agent, options.flow?.query ?? prompt) ?? []
-      this.#store.change(id, { state: 'running', configured })
-      const result = response.safeParse(await this.#adapter(agent.adapter).execute({
-        taskId: id, agent, configured, prompt: withContext(prompt, notes), signal,
+      const adapter = this.#adapter(agent.adapter)
+      const context = {
+        agent, signal,
         ...(options.flow && { cwd: options.flow.cwd }),
-        ...(resume && { resume }), ...(options.onDelta && { onDelta: options.onDelta }),
-      }))
+        ...(resume && { resume }),
+      }
+      let prepared = false
+      const prepare = (info: Capabilities): Execution => {
+        signal.throwIfAborted()
+        if (prepared) throw new Fault('INVALID_TRANSITION')
+        const parsed = capabilities.safeParse(info)
+        if (!parsed.success) throw new Fault('INVALID_CAPABILITIES')
+        if ((resume || options.flow?.requireSession) && !parsed.data.sessions) throw new Fault('SESSION_UNAVAILABLE')
+        const configured = Object.freeze(negotiate(parsed.data, requested))
+        const notes = resume && options.flow ? [] : this.#memory?.search(agent, options.flow?.query ?? prompt) ?? []
+        this.#store.change(id, { state: 'running', configured })
+        prepared = true
+        return { ...context, taskId: id, configured, prompt: withContext(prompt, notes),
+          ...(options.onDelta && { onDelta: options.onDelta }) }
+      }
+      const result = response.safeParse(adapter.executeConnected
+        ? await adapter.executeConnected({ ...context, prepare })
+        : await adapter.execute(prepare(await adapter.discover(agent.provider, signal, agent.model, options.flow?.cwd))))
       if (signal.aborted) return cancel()
-      if (!result.success) throw new Fault('INVALID_RESPONSE')
+      if (!prepared || !result.success) throw new Fault('INVALID_RESPONSE')
       reported = result.data.reported
       if (reported && (reported.model !== requested.model ||
         (requested.effort !== undefined && reported.effort !== undefined &&

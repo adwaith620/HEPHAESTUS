@@ -38,6 +38,9 @@ export type Response = z.infer<typeof response>
 export interface Adapter {
   readonly key: string
   discover(provider: string, signal: AbortSignal, model?: string, cwd?: string): Promise<Capabilities>
+  // Session-based adapters may negotiate with the exact peer that will receive
+  // the prompt. Core only supplies Execution after validating its capabilities.
+  executeConnected?(context: Connected): Promise<Response>
   execute(request: {
     taskId: string
     agent: Readonly<Agent>
@@ -51,13 +54,16 @@ export interface Adapter {
 }
 
 export type Execution = Parameters<Adapter['execute']>[0]
+export type Connected = Pick<Execution, 'agent' | 'signal' | 'cwd' | 'resume'> & {
+  prepare: (info: Capabilities) => Execution
+}
 
 export const errors = z.enum([
   'INVALID_CONFIG', 'INVALID_PROMPT', 'UNKNOWN_AGENT', 'DUPLICATE_NAME',
   'UNKNOWN_ADAPTER', 'UNSUPPORTED_PROVIDER', 'UNSUPPORTED_MODEL',
   'UNSUPPORTED_EFFORT', 'INVALID_CAPABILITIES', 'INVALID_RESPONSE',
   'SELECTION_MISMATCH', 'QUOTA_EXHAUSTED', 'ADAPTER_FAILED',
-  'UNKNOWN_TASK', 'INVALID_TRANSITION', 'INCOMPATIBLE_STORE', 'GIT_UNAVAILABLE',
+  'UNKNOWN_TASK', 'INVALID_TRANSITION', 'INCOMPATIBLE_STORE', 'GIT_UNAVAILABLE', 'BACKUP_INVALID',
   'ENDPOINT_UNAVAILABLE', 'INVALID_ENDPOINT', 'PROVIDER_UNCONFIGURED', 'PROVIDER_ERROR',
   'NATIVE_MISSING', 'AUTH_REQUIRED', 'PERMISSION_DENIED', 'PROTOCOL_ERROR',
   'NATIVE_EXITED', 'STARTUP_TIMEOUT', 'INCOMPLETE_TURN', 'SESSION_UNAVAILABLE',
