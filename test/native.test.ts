@@ -7,9 +7,11 @@ import { Core } from '../src/core.ts'
 import { Store } from '../src/store.ts'
 import { codex } from '../src/native/codex.ts'
 import { antigravity } from '../src/native/antigravity.ts'
+import { genericAcp } from '../src/native/generic.ts'
+import { hermes } from '../src/native/hermes.ts'
 import { resolveNative } from '../src/native/process.ts'
 
-function setup(t: TestContext, type: 'codex' | 'antigravity', scenario: string) {
+function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp', scenario: string) {
   const dir = mkdtempSync(join(tmpdir(), 'hephaestus-peer-'))
   const log = join(dir, 'methods')
   const store = new Store(':memory:')
@@ -20,14 +22,18 @@ function setup(t: TestContext, type: 'codex' | 'antigravity', scenario: string) 
     rmSync(dir, { recursive: true, force: true })
   })
   const launch = { file: process.execPath, args: [resolve('test/fixtures/harness.mjs'), scenario, log] }
-  const adapter = type === 'codex' ? codex(launch) : antigravity(launch)
+  if (type === 'acp') {
+    process.env.HEPHAESTUS_ACP_TEST_PEER = JSON.stringify([launch.file, ...launch.args])
+    t.after(() => { delete process.env.HEPHAESTUS_ACP_TEST_PEER })
+  }
+  const adapter = { codex: codex(launch), antigravity: antigravity(launch), hermes: hermes(launch), acp: genericAcp() }[type]
   const core = new Core(store, [adapter])
-  const config = { adapter: type, name: 'Test', provider: type === 'codex' ? 'openai' : 'google',
+  const config = { adapter: type, name: 'Test', provider: { codex: 'openai', antigravity: 'google', hermes: 'configured', acp: 'test_peer' }[type],
     model: 'demo', effort: 'low' }
   return { core, store, config, log: () => readFileSync(log, 'utf8') }
 }
 
-for (const type of ['codex', 'antigravity'] as const) {
+for (const type of ['codex', 'antigravity', 'hermes', 'acp'] as const) {
   test(type + ' negotiates, filters unrelated updates and resumes a native session', async t => {
     const { core, store, config, log } = setup(t, type, 'good')
     const first = await core.register(config)
@@ -75,6 +81,16 @@ for (const type of ['codex', 'antigravity'] as const) {
     })
   }
 }
+
+test('generic ACP switches build to advertised plan and rejects mid-turn escalation', async t => {
+  for (const scenario of ['plan', 'escalate']) {
+    const { core, config } = setup(t, 'acp', scenario)
+    await core.register(config)
+    const run = await core.run(config.name, 'task')
+    if (scenario === 'plan') assert.equal(run.output, 'hello')
+    else assert.equal(run.task.error, 'PERMISSION_DENIED')
+  }
+})
 
 test('Codex rejects a mid-turn reroute', async t => {
   const { core, config } = setup(t, 'codex', 'reroute')

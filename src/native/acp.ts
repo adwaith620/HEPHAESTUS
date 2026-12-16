@@ -1,0 +1,146 @@
+import { Readable, Writable } from 'node:stream'
+import { ClientApp, ndJsonStream, PROTOCOL_VERSION, type NewSessionRequest, type SessionConfigOption } from '@agentclientprotocol/sdk'
+import { Fault, identifier, sessionId, type Adapter, type Capabilities, type Execution, type Selection } from '../contract.ts'
+import { withNative, type Launch, type NativeProcess } from './process.ts'
+
+type Options = SessionConfigOption[] | null | undefined
+
+function option(options: Options, category: string) {
+  const matches = options?.filter(o => {
+    if ((o.category ?? o.id) === category) return true
+    return category === 'thought_level' && ['reasoning_effort', 'effort'].includes(o.id)
+  }) ?? []
+  if (matches.length > 1) throw new Fault('INVALID_CAPABILITIES')
+  const field = matches[0]
+  if (!field || field.type !== 'select') return
+  const values = field.options.flatMap(o => 'group' in o ? o.options.map(v => v.value) : [o.value])
+  return { id: field.id, current: field.currentValue, values }
+}
+
+function safeMode(mode?: string) {
+  return !mode || ['default', 'plan', 'ask', 'manual', 'read-only'].includes(mode)
+}
+
+function readSelection(options: Options): Selection {
+  const model = option(options, 'model')?.current
+  if (!model) throw new Fault('INVALID_CAPABILITIES')
+  return { model, effort: option(options, 'thought_level')?.current }
+}
+
+async function session(proc: NativeProcess, key: string, model?: string, run?: Execution, cwd = process.cwd()) {
+  let active = false
+  let id: string
+  let output = ''
+  let reported: Selection
+  const app = new ClientApp()
+    .onRequest('session/request_permission', () => {
+      proc.fail(new Fault('PERMISSION_DENIED'))
+      return { outcome: { outcome: 'cancelled' as const } }
+    })
+    .onNotification('session/update', ({ params }) => {
+      if (!active || params.sessionId !== id || run?.signal.aborted) return
+      const update = params.update
+      if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+        output += update.content.text
+        try { run?.onDelta?.(update.content.text) }
+        catch { proc.fail(new Fault('ADAPTER_FAILED')) }
+      } else if (update.sessionUpdate === 'current_mode_update') {
+        if (!safeMode(update.currentModeId)) proc.fail(new Fault('PERMISSION_DENIED'))
+      } else if (update.sessionUpdate === 'config_option_update') {
+        try {
+          if (!safeMode(option(update.configOptions, 'mode')?.current)) proc.fail(new Fault('PERMISSION_DENIED'))
+          reported = readSelection(update.configOptions)
+          if (reported.model !== model || (run?.configured.effort && reported.effort !== run.configured.effort)) {
+            proc.fail(new Fault('SELECTION_MISMATCH'))
+          }
+        } catch { proc.fail(new Fault('INVALID_CAPABILITIES')) }
+      }
+    })
+  const stream = ndJsonStream(Writable.toWeb(proc.child.stdin), Readable.toWeb(proc.child.stdout))
+  const { agent } = app.connect(stream)
+  const init = await agent.request('initialize', {
+    protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
+    clientInfo: { name: 'hephaestus', version: '0.5.0' },
+  })
+  if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
+  const caps = init.agentCapabilities
+  const canResume = Boolean(caps?.sessionCapabilities?.resume)
+  const sessions = canResume || Boolean(caps?.loadSession)
+  const base: NewSessionRequest = { cwd, mcpServers: [] }
+  let options: Options
+  if (run?.resume) {
+    if (!sessions) throw new Fault('SESSION_UNAVAILABLE')
+    id = run.resume
+    const request = { ...base, sessionId: id }
+    const restored = canResume ? await agent.request('session/resume', request)
+      : await agent.request('session/load', request)
+    options = restored?.configOptions
+  } else {
+    const created = await agent.request('session/new', base)
+    id = sessionId.parse(created.sessionId)
+    options = created.configOptions
+  }
+
+  async function set(category: string, value: string) {
+    const field = option(options, category)
+    if (!field?.values.includes(value)) {
+      throw new Fault(category === 'model' ? 'UNSUPPORTED_MODEL' : 'UNSUPPORTED_EFFORT')
+    }
+    if (field.current === value) return
+    const response = await agent.request('session/set_config_option', {
+      sessionId: id, configId: field.id, value,
+    })
+    options = response.configOptions
+    if (option(options, category)?.current !== value) throw new Fault('SELECTION_MISMATCH')
+  }
+
+  // Effort options depend on the active model. Never copy them to other models.
+  if (model) await set('model', model)
+  const models = option(options, 'model')
+  if (!models) throw new Fault('INVALID_CAPABILITIES')
+  const efforts = option(options, 'thought_level')?.values.filter(token => identifier.safeParse(token).success) ?? []
+  const ids = [...new Set(models.values)].filter(id => identifier.safeParse(id).success)
+  if (!ids.length) throw new Fault('INVALID_CAPABILITIES')
+  const info: Capabilities = {
+    models: ids.map(value => ({ id: value, efforts: value === models.current ? efforts : [] })),
+    streaming: true, cancellation: true, sessions,
+  }
+  if (!run) return { info }
+  const mode = option(options, 'mode')
+  // Some clients (including OpenCode) start in a write-capable build mode.
+  // Only move to an explicitly advertised plan mode. Never auto-approve.
+  if (key === 'acp' && mode?.current === 'build' && mode.values.includes('plan')) await set('mode', 'plan')
+  if (run.configured.effort) await set('thought_level', run.configured.effort)
+  reported = readSelection(options)
+  if (reported.model !== model || (run.configured.effort && reported.effort !== run.configured.effort)) {
+    throw new Fault('SELECTION_MISMATCH')
+  }
+  const currentMode = option(options, 'mode')?.current
+  if (!safeMode(currentMode)) {
+    throw new Fault('PERMISSION_DENIED')
+  }
+  proc.ready(() => agent.notify('session/cancel', { sessionId: id }))
+  active = true
+  const completed = await agent.request('session/prompt', {
+    sessionId: id, prompt: [{ type: 'text', text: run.prompt }],
+  })
+  active = false
+  if (completed.stopReason !== 'end_turn') throw new Fault('INCOMPLETE_TURN')
+  return { info, response: { output, sessionId: id, reported } }
+}
+
+export function acpAdapter(key: string, command: (provider: string) => Launch): Adapter {
+  return {
+    key,
+    async discover(provider, signal, model, cwd) {
+      return withNative(command(provider), signal, async proc => (await session(proc, key, model, undefined, cwd)).info, cwd)
+    },
+    async execute(run) {
+      return withNative(command(run.agent.provider), run.signal, async proc => {
+        const { response } = await session(proc, key, run.configured.model, run, run.cwd)
+        if (!response) throw new Fault('INVALID_RESPONSE')
+        return response
+      }, run.cwd)
+    },
+  }
+}

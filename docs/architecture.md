@@ -1,6 +1,6 @@
 # Architecture and protocol boundaries
 
-Updated through Phase 4. The CLI supports [workflows](flow.md) and Core executes tasks with mock, Codex and Antigravity adapters. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
+Updated through Phase 5. The CLI supports [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
 CLI   [later Studio and MCP clients]
@@ -13,8 +13,9 @@ Core  ---> Registry and task store (local SQLite)
 Core  ---> Scoped memory reader ---> approved Markdown and separate revision ledger
  |
 Adapter contract ----> mock
-                 +---> Codex App Server or Antigravity ACP
-                  ...> explicitly selected API endpoint
+                 +---> Codex App Server or Claude Code stream-json
+                 +---> ACP (Antigravity, Hermes, named local executables)
+                 +---> OpenAI-compatible Chat Completions (including FreeLLMAPI)
 ```
 
 The engine decides what may run, what state it is in and what evidence was recorded. A future AI orchestrator can propose work subject to that engine's policy. A role confers no authority. The CLI supplies the adapter allowlist. Core never imports provider code or loads modules named by a configuration file.
@@ -30,7 +31,7 @@ A registration has a generated UUID, unique case-insensitive ASCII name, adapter
 | requested | Original explicit model and optional effort |
 | configured | Selection actually passed to the adapter, null before dispatch |
 | reported | Metadata returned by the adapter, null if absent |
-| verified | Reserved for independent evidence, always null through Phase 4 |
+| verified | Reserved for independent evidence, always null through Phase 5 |
 
 A conflicting report fails execution. A missing report remains unknown. Never infer an upstream model from an executable name, reassign an unavailable selection or impose a hidden generation budget.
 

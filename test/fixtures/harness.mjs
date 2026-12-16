@@ -3,9 +3,12 @@ import { createInterface } from 'node:readline'
 import { appendFileSync } from 'node:fs'
 
 const [scenario, log] = process.argv.slice(2)
-if (process.env.HEPHAESTUS_TEST_PRIVATE) process.exit(2)
+if (process.env.HEPHAESTUS_TEST_PRIVATE || process.env.ANTHROPIC_AUTH_TOKEN || process.env.HEPHAESTUS_API_DEMO_KEY) process.exit(2)
 let effort = 'high'
+let mode = 'build'
 const options = () => [
+  ...(scenario === 'plan' ? [{ id: 'mode', type: 'select', name: 'Mode', category: 'mode',
+    currentValue: mode, options: ['plan', 'build'].map(value => ({ name: value, value })) }] : []),
   { id: 'model', type: 'select', name: 'Model', category: 'model', currentValue: 'demo',
     options: [{ value: 'demo', name: 'Demo' }] },
   { id: 'thinking', type: 'select', name: 'Thinking', category: 'thought_level',
@@ -54,6 +57,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (method === 'session/load') update('history')
     reply({ sessionId, configOptions: options() })
   } else if (method === 'session/set_config_option') {
+    if (params.configId === 'mode' && scenario === 'plan') {
+      mode = params.value
+      reply({ configOptions: options() })
+      continue
+    }
     if (params.configId !== 'thinking') process.exit(8)
     if (scenario !== 'mismatch') effort = params.value
     reply({ configOptions: options() })
@@ -63,6 +71,10 @@ for await (const line of createInterface({ input: process.stdin })) {
         params: { sessionId, toolCall: { toolCallId: 'one' }, options: [] } })
       continue
     }
+    if (scenario === 'plan' && mode !== 'plan') process.exit(6)
+    if (scenario === 'escalate') notice('session/update', {
+      sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: 'auto' },
+    })
     update('unrelated', 'someone-else')
     update('hello')
     if (scenario !== 'cancel') reply({ stopReason: scenario === 'failed' ? 'max_tokens' : 'end_turn' })

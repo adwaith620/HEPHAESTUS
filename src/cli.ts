@@ -5,6 +5,10 @@ import { Fault, safeCode } from './contract.ts'
 import { Core } from './core.ts'
 import { codex } from './native/codex.ts'
 import { antigravity } from './native/antigravity.ts'
+import { claude } from './native/claude.ts'
+import { hermes } from './native/hermes.ts'
+import { genericAcp } from './native/generic.ts'
+import { compatible } from './providers/openai-compatible.ts'
 import { mock } from './mock.ts'
 import { command as brainCommand, openVault, permitted } from './brain/commands.ts'
 import { assertSeparateWorkspace } from './brain/files.ts'
@@ -77,7 +81,7 @@ async function main([command, ...args]: string[]) {
   process.once('SIGTERM', stop)
   let vault: ReturnType<typeof openVault> | undefined
   try {
-    const adapters = [mock, codex(), antigravity()]
+    const adapters = [mock, codex(), antigravity(), claude(), hermes(), genericAcp(), compatible()]
     const core = new Core(store, adapters)
     const { signal } = controller
     const [first = '', second = ''] = args

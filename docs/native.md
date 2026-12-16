@@ -1,6 +1,6 @@
 # Native agents
 
-Phase 2 connects to installed, signed-in harnesses. Native operations can use account quota and transmit workspace context to the selected provider. Use a trusted workspace and review [security limitations](../SECURITY.md). No sign-in token belongs in a registry file.
+Phase 2 connects to installed, signed-in Codex and Antigravity harnesses. See [Phase 5](providers.md) for Claude Code, Hermes and generic ACP. Native operations can use account quota and transmit workspace context to the selected provider. Use a trusted workspace and review [security limitations](../SECURITY.md). No sign-in token belongs in a registry file.
 
 ## Setup
 

@@ -1,6 +1,6 @@
 {
   "name": "@adwaith620/hephaestus",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Local-first agent orchestration foundation",
   "license": "Apache-2.0",
@@ -12,6 +12,7 @@
     "start": "node src/cli.ts",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
+    "test:providers:live": "node --test test/providers-live.ts",
     "test:flow:live": "node --test test/flow-live.ts",
     "test:brain:live": "node --test test/brain-live.ts",
     "test:live": "node --test test/live.ts",

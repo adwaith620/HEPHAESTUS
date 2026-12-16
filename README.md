@@ -4,11 +4,13 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 4 · Multi-agent workflows.** Assign an advisor, let a worker consult it mid-task and resume both native sessions. Run parallel steps, request a separate review and inspect the saved reports. [Run a workflow](docs/flow.md).
+**Phase 5 · Additional providers.** Run Claude Code through its native CLI, Hermes Agent through ACP, or another ACP agent through a named local profile. Connect an OpenAI-compatible endpoint such as FreeLLMAPI for text tasks. [Set up providers and see the live results](docs/providers.md).
+
+Assign an advisor, let a worker consult it mid-task and resume both native sessions. Run parallel steps, request a separate review and inspect the saved reports. [Run a workflow](docs/flow.md).
 
 Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
 
-Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Additional providers and Studio are [planned](docs/roadmap.md).
+Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Studio is [planned](docs/roadmap.md).
 
 ## Run locally
 
@@ -49,6 +51,7 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 | Question | Reference |
 | --- | --- |
+| How do I connect a CLI, ACP agent or API? | [Provider guide](docs/providers.md) |
 | How do I orchestrate agents or retry a failed step? | [Workflow guide](docs/flow.md) |
 | How do I share and revise Markdown notes? | [Shared AI Brain](docs/brain.md) |
 | What is installed and what still needs proof? | [Integration feasibility](docs/feasibility.md) |

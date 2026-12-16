@@ -1,6 +1,6 @@
 # Security policy and trust boundaries
 
-Phase 4 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+Phase 5 is a local development release. For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 
@@ -15,6 +15,12 @@ Phase 4 is a local development release. For a suspected vulnerability, use GitHu
 The [native bridge](docs/native.md) runs reviewed binaries directly with fixed arguments and an environment allowlist. Native credentials, extensions, network traffic and history remain under the harness's control. Native discovery can initialize services and open empty sessions. Use trusted workspaces, hooks and MCP servers only. CLI registration is a local user action and a configuration may select a real provider. Review it before use.
 
 Codex requests a read-only sandbox. Antigravity requests its terminal sandbox and rejects advertised auto or accept-edits modes. Neither adapter grants approval requests. Native pre-authorized tools can still act within their own policies. Session IDs are sensitive metadata. SQLite checks identity and workspace before resume. It cannot detect activity in another client or direct changes to the OS account. Cancellation sends the native interrupt when available and terminates a stuck direct child after a grace period. Detached descendants and remote work may outlive the client. Verify native state after interruption.
+
+## Additional providers
+
+[Provider profiles](docs/providers.md) are operator-controlled process settings. Only configure trusted executables, arguments, endpoints and native profiles. A named registration can invoke any profile the local operator has enabled. Review the environment on every run, especially before resuming a session. The registry does not pin executable contents, endpoints or native accounts. Changing a profile can change the recipient of prompts and granted memory.
+
+The HTTP adapter sends a profile's bearer key to its selected API base over HTTPS or loopback HTTP and rejects redirects. Loopback is a trust boundary. Verify which application owns the port. A local gateway can transmit content to remote services. Claude Code can receive its own Anthropic environment variables. Other harnesses do not receive them from the bridge. Native settings, instructions and hooks can still access local resources. Never embed credentials in ACP arguments, URL paths, IDs or registrations. Some ACP model identifiers include a provider or host name and will be saved as metadata.
 
 ## Shared memory
 

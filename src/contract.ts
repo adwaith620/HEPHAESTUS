@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 const key = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/)
-const identifier = z.string().min(1).max(256).regex(/^[A-Za-z0-9_.:/@+-]+$/)
+export const identifier = z.string().min(1).max(256).regex(/^[A-Za-z0-9_.:/@+()-]+$/)
 
 export const selection = z.strictObject({
   model: identifier,
@@ -58,6 +58,7 @@ export const errors = z.enum([
   'UNSUPPORTED_EFFORT', 'INVALID_CAPABILITIES', 'INVALID_RESPONSE',
   'SELECTION_MISMATCH', 'QUOTA_EXHAUSTED', 'ADAPTER_FAILED',
   'UNKNOWN_TASK', 'INVALID_TRANSITION', 'INCOMPATIBLE_STORE',
+  'ENDPOINT_UNAVAILABLE', 'INVALID_ENDPOINT', 'PROVIDER_UNCONFIGURED', 'PROVIDER_ERROR',
   'NATIVE_MISSING', 'AUTH_REQUIRED', 'PERMISSION_DENIED', 'PROTOCOL_ERROR',
   'NATIVE_EXITED', 'STARTUP_TIMEOUT', 'INCOMPLETE_TURN', 'SESSION_UNAVAILABLE',
   'INVALID_FLOW', 'UNKNOWN_FLOW', 'INVALID_MESSAGE', 'CONSULTATION_LIMIT', 'DEADLINE',
