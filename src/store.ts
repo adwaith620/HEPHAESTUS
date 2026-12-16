@@ -62,6 +62,37 @@ export class Store {
 
   close() { this.#db.close() }
 
+  // Auxiliary Studio data is optional. Older CLI clients can still open this store.
+  studio(workspace: string) {
+    this.#db.exec(`CREATE TABLE IF NOT EXISTS studio (
+      workspace TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
+      PRIMARY KEY (workspace,name)
+    ) STRICT`)
+    return {
+      list: () => this.#db.prepare('SELECT name,data FROM studio WHERE workspace=? ORDER BY name')
+        .all(workspace).map(row => ({ name: String(row.name), data: JSON.parse(String(row.data)) as unknown })),
+      save: (name: string, data: unknown) => {
+        this.#db.prepare('INSERT OR REPLACE INTO studio VALUES (?,?,?)').run(workspace, name, JSON.stringify(data))
+      },
+    }
+  }
+
+  timeline(workspace: string) {
+    const flows = this.#db.prepare("SELECT id FROM workflows WHERE json_extract(data,'$.workspace')=? ORDER BY rowid DESC")
+      .all(workspace).map(row => {
+        const { id, started, state, error } = this.flow(String(row.id))
+        return { id, started, state, error }
+      })
+    // Parallel tasks run in disposable directories. Scope those through the parent workflow.
+    const tasks = this.#db.prepare(`SELECT t.data, MIN(e.at) AS started
+      FROM tasks t JOIN events e ON e.taskId=t.id
+      LEFT JOIN workflows w ON json_extract(t.data,'$.workflowId')=w.id
+      WHERE COALESCE(json_extract(w.data,'$.workspace'),json_extract(t.data,'$.workspace'))=?
+      GROUP BY t.id ORDER BY MIN(e.seq) DESC`).all(workspace)
+      .map(row => ({ ...taskSchema.parse(JSON.parse(String(row.data))), started: String(row.started) }))
+    return { flows, tasks }
+  }
+
   #transaction<T>(write: () => T): T {
     this.#db.exec('BEGIN IMMEDIATE')
     try {

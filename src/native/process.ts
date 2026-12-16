@@ -7,7 +7,7 @@ import { Fault } from '../contract.ts'
 
 export type Launch = { file: string, args: string[], env?: Record<string, string>, startupMs?: number }
 
-export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes'): string {
+export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes' | 'git'): string {
   const override = process.env['HEPHAESTUS_' + name.toUpperCase()]
   const filename = process.platform === 'win32' ? name + '.exe' : name
   const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)

@@ -56,11 +56,13 @@ async function session(proc: NativeProcess, key: string, model?: string, run?: E
         } catch { proc.fail(new Fault('INVALID_CAPABILITIES')) }
       }
     })
-  const stream = ndJsonStream(Writable.toWeb(proc.child.stdin), Readable.toWeb(proc.child.stdout))
+  // Node and DOM type the optional BYOB reader differently. ACP consumes the byte stream directly.
+  const input = Readable.toWeb(proc.child.stdout) as Parameters<typeof ndJsonStream>[1]
+  const stream = ndJsonStream(Writable.toWeb(proc.child.stdin), input)
   const { agent } = app.connect(stream)
   const init = await agent.request('initialize', {
     protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
-    clientInfo: { name: 'hephaestus', version: '0.5.0' },
+    clientInfo: { name: 'hephaestus', version: '0.6.0' },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
   const caps = init.agentCapabilities

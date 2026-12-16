@@ -16,6 +16,7 @@ import { flowCommand } from './flow/commands.ts'
 import { Store } from './store.ts'
 
 const help = `Hephaestus · multi-agent workflows
+  studio [workspace]                  Start the private local graphical interface
   capabilities <adapter> <provider> [model]   Discover supported settings
   register <file.json>                Add a named agent
   agents                              List registrations
@@ -39,8 +40,7 @@ const help = `Hephaestus · multi-agent workflows
   brain mcp <agent>                   Serve read-only memory over stdio
   help                                Show this help`
 
-function openStore() {
-  const home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+function openStore(home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')) {
   if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const file = join(home, 'core.sqlite')
@@ -61,6 +61,24 @@ function config(path: string): unknown {
 
 async function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === 'help') return console.log(help)
+  const adapters = [mock, codex(), antigravity(), claude(), hermes(), genericAcp(), compatible()]
+  if (command === 'studio') {
+    if (args.length > 1) throw new Fault('USAGE')
+    if (args[0]) process.chdir(args[0])
+    const { serveStudio } = await import('./studio/server.ts')
+    const home = process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+    const store = openStore(home)
+    try {
+      const studio = await serveStudio(store, adapters, join(home, 'StudioVault'))
+      console.log('Open this private Studio link in your browser (Ctrl+C to stop)\n' + studio.link)
+      await new Promise<void>(resolve => {
+        process.once('SIGINT', resolve)
+        process.once('SIGTERM', resolve)
+      })
+      await studio.close()
+    } finally { store.close() }
+    return
+  }
   const arity = new Map(Object.entries({
     capabilities: args.length === 3 ? 3 : 2, resume: 2, stream: 2, register: 1, agents: 0, run: 2, tasks: 0, task: 1, events: 1, recover: 0,
   }))
@@ -81,7 +99,6 @@ async function main([command, ...args]: string[]) {
   process.once('SIGTERM', stop)
   let vault: ReturnType<typeof openVault> | undefined
   try {
-    const adapters = [mock, codex(), antigravity(), claude(), hermes(), genericAcp(), compatible()]
     const core = new Core(store, adapters)
     const { signal } = controller
     const [first = '', second = ''] = args

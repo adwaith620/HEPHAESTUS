@@ -66,6 +66,16 @@ export class Vault {
       .map(row => ({ ...decode(row.entry), pending: row.pending === 1 }))
   }
 
+  // Trusted local editor only. The agent-facing reader still filters by grant and scope.
+  catalog() {
+    return this.#db.prepare(`SELECT r.entry, r.pending FROM revisions r
+      JOIN (SELECT id, MAX(version) v FROM revisions GROUP BY id) h
+      ON r.id=h.id AND r.version=h.v ORDER BY r.id`).all()
+      .map(row => ({ ...decode(row.entry), pending: row.pending === 1 }))
+  }
+
+  preview(input: unknown) { return this.#preview(input).preview }
+
   // No unapproved notes or vault paths reach the adapter or MCP tool context.
   reader(allowed: readonly string[], sharedOnly = false): MemoryReader {
     const grants = new Set(allowed)

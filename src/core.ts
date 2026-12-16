@@ -45,7 +45,7 @@ export class Core {
   }
 
   async run(name: string, prompt: string, signal = new AbortController().signal,
-    options: { resumeFrom?: string, onDelta?: (text: string) => void,
+    options: { resumeFrom?: string, onDelta?: (text: string) => void, onQueued?: (id: string) => void,
       flow?: { workflowId: string, step: string, cwd: string, requireSession: boolean, query: string }
     } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new Fault('INVALID_PROMPT')
@@ -56,6 +56,7 @@ export class Core {
     let sessionId: string | undefined
     let output: string
     try {
+      options.onQueued?.(id)
       if (signal.aborted) return cancel()
       const info = await this.discover(agent.adapter, agent.provider, signal, agent.model, options.flow?.cwd)
       if ((resume || options.flow?.requireSession) && !info.sessions) throw new Fault('SESSION_UNAVAILABLE')

@@ -4,13 +4,24 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 5 · Additional providers.** Run Claude Code through its native CLI, Hermes Agent through ACP, or another ACP agent through a named local profile. Connect an OpenAI-compatible endpoint such as FreeLLMAPI for text tasks. [Set up providers and see the live results](docs/providers.md).
+**Phase 6 · Hephaestus Studio.** Connect agents, design workflows, chat with your team and review Markdown memory changes in a local browser. [Open the Studio guide](docs/studio.md).
+
+```sh
+npm ci --ignore-scripts
+npm run studio
+```
+
+Open the private launch link printed in the terminal. Use **Agents → New agent → Offline mock** to try Studio without a provider account.
+
+![Hephaestus Studio workflow designer](docs/studio.png)
+
+Run Claude Code through its native CLI, Hermes Agent through ACP, or another ACP agent through a named local profile. Connect an OpenAI-compatible endpoint such as FreeLLMAPI for text tasks. [Set up providers and see the live results](docs/providers.md).
 
 Assign an advisor, let a worker consult it mid-task and resume both native sessions. Run parallel steps, request a separate review and inspect the saved reports. [Run a workflow](docs/flow.md).
 
 Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
 
-Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below. Studio is [planned](docs/roadmap.md).
+Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below.
 
 ## Run locally
 
@@ -45,7 +56,7 @@ A successful run records `queued → running → succeeded`. This confirms that 
 * Use `node src/cli.ts run Forge -` to read a prompt from stdin. Command-line arguments can appear in shell history.
 * State lives in `~/.hephaestus/core.sqlite`. Set `HEPHAESTUS_HOME` to an absolute, private local directory for a separate registry. Keep it outside repositories and synced vaults.
 * Run `node src/cli.ts recover` after a crash. It marks abandoned tasks interrupted when the local owner process is known to have exited. It never retries a task. Use `tasks` to inspect the result.
-* The registry stores names and selection metadata. The event log stores transitions and error codes. Standalone tasks omit prompt and output text. **Workflow reports store agent outputs in plaintext** and can contain sensitive context. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
+* The registry stores names and selection metadata. Studio also stores explicitly saved workflow instructions and team settings. The event log stores transitions and error codes. Standalone tasks omit prompt and output text. **Workflow reports store agent outputs in plaintext** and can contain sensitive context. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
 
 ## Engineering guide
 

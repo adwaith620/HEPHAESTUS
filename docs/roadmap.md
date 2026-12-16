@@ -6,7 +6,7 @@
 3. **Brain.** See [Shared AI Brain](brain.md) for implementation and verification evidence. Test scoped retrieval from an ordinary Markdown directory, optional Obsidian frontmatter, approved updates and MCP tools. Demonstrate rejection of injected write requests, symlinks, traversal and stale revisions. Verify rollback after a simulated crash and denial of direct worker writes inside the chosen sandbox.
 4. **Flow.** [Workflows and evidence](flow.md) cover runtime roles, bounded delegation, structured consultations, native resumption, dependencies, parallel steps, consensus, review and persisted reports. A retry restarts incomplete steps. It cannot guarantee deterministic model output.
 5. **Additional providers.** [Configuration and live evidence](providers.md) cover Claude Code, Hermes, OpenAI-compatible APIs including FreeLLMAPI, and generic ACP. Repeat the opt-in tests for each new endpoint, agent version and account type.
-6. **Studio.** Verify actual event replay, chat and mentions, configuration, hierarchy and graph editing, permissions, workspace diffs, memory history, diagnostics, usage and reports through the same core. Test loopback and browser protections.
+6. **Studio.** [Local Studio and live evidence](studio.md) cover the visual editor, reports, event history, chat, permission boundaries, workspace inspection and memory approvals. Continue to test browser protections and expose richer provider usage when the harness supplies it.
 7. **Release.** Require platform CI, security and licensing review, naming clearance, backup and migration rehearsals, reproducible installation, benchmarks and contributor documentation.
 
 ## First live milestone (after Phases 2–4)

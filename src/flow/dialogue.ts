@@ -17,7 +17,7 @@ const workerFormat = [
   'Do not guess missing information. Use consult only when needed.',
 ].join(' ')
 
-function confidential(text: string) {
+export function confidential(text: string) {
   return /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-|gh[pousr]_)[\w-]{20,}|\bBearer\s+\S{12,}/i.test(text)
 }
 

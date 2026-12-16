@@ -15,3 +15,9 @@ Accepted. [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overvi
 ## ADR 004 · No background service yet
 
 Accepted. CLI commands use Core in process. Evaluate loopback Fastify, SSE and authenticated commands for Studio. Use WebSockets only for genuinely bidirectional streams. Consider React, Vite, Tailwind and shadcn/ui for UI, React Flow for graph editing, Playwright for browser behavior and xterm.js only for an actual isolated terminal. Defer Tauri until desktop lifecycle and signing are justified. Plain Markdown and GitHub Actions suffice until documentation needs search or versioning via VitePress.
+
+## ADR 005 · Local operator interface
+
+Phase 6 updates ADR 004 for the explicit Studio command. A small Node HTTP server calls Core, Flow and the vault directly. The browser uses authenticated POST with streamed JSON Lines for chat and polls durable state for the execution view. This keeps cancellation, reports and reloads on the existing contract. Polling trades some latency for simplicity and should be revisited for large registries. Studio has no remote clients or background daemon. See [browser security](../SECURITY.md#studio).
+
+React components, CSS, Lucide and local Inter assets are bundled in memory with esbuild at startup. A small SVG dependency graph supports the current bounded workflow plans. Separate frontend services, a component framework and a general graph library would increase the deployment surface for this release. Playwright Core drives an installed browser in a separate integration suite. The optional Studio table holds workspace settings and explicitly saved drafts. Core task and event formats remain unchanged.

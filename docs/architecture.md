@@ -1,9 +1,9 @@
 # Architecture and protocol boundaries
 
-Updated through Phase 5. The CLI supports [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
+Updated through Phase 6. The CLI and [Studio](studio.md) support [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
-CLI   [later Studio and MCP clients]
+CLI   or   Studio (authenticated loopback requests)
  | validated commands and abort signals
  v
 Core  ---> Registry and task store (local SQLite)
@@ -31,7 +31,7 @@ A registration has a generated UUID, unique case-insensitive ASCII name, adapter
 | requested | Original explicit model and optional effort |
 | configured | Selection actually passed to the adapter, null before dispatch |
 | reported | Metadata returned by the adapter, null if absent |
-| verified | Reserved for independent evidence, always null through Phase 5 |
+| verified | Reserved for independent evidence, always null through Phase 6 |
 
 A conflicting report fails execution. A missing report remains unknown. Never infer an upstream model from an executable name, reassign an unavailable selection or impose a hidden generation budget.
 
@@ -56,6 +56,6 @@ Sequence is globally increasing in one database. Use sequence for ordering, UTC 
 
 * Codex uses native app-server over local stdio. Validate the subset of frames used against versioned schemas. Initialize before listing models or starting a thread, bind a turn to a thread, map deltas and completion separately, decline approval requests and interrupt on cancellation. Capture the native thread identifier for explicit resume. Fail if the process exits without terminal evidence.
 * ACP is an agent connection. Negotiate protocol and client capabilities on initialize. Create or load a session only when supported, inspect config options, prompt, route updates and permission requests by session, and cancel explicitly. Deny unsupported permission requests. Never promise resume or effort based on protocol name.
-* [Shared AI Brain](brain.md) supplies a scoped reader to Core and a separate stdio MCP server. The MCP client can search and read. Only the trusted CLI offers edits with an interactive approval tied to the vault, exact bytes, scope and prior state. An MCP caller cannot self-authorize.
+* [Shared AI Brain](brain.md) supplies a scoped reader to Core and a separate stdio MCP server. The MCP client can search and read. The trusted CLI and authenticated Studio editor offer edits with an interactive approval tied to the vault, exact bytes, scope and prior state. An MCP caller cannot self-authorize.
 * [Flow](flow.md) validates the dependency graph before dispatch. Step roles and participants come from the user. The scheduler runs independent steps in bounded batches and enforces depth, time and consultation limits. Advisor and worker turns alternate in one slot. Each session resumes using a successful task from the same workspace, workflow, step and agent. The engine assigns sender and recipient IDs, a workflow sequence and correlation IDs. It stores final messages and reports in a separate workflows table.
 * Operational tasks and personal memory have separate stores. Native filesystem confinement is required before granting workers write access.

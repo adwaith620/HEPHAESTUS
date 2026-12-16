@@ -43,7 +43,7 @@ async function connect(proc: NativeProcess) {
       fail(error instanceof Fault ? error : new Fault('PROTOCOL_ERROR'))
     }
   })
-  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version: '0.5.0' } })
+  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version: '0.6.0' } })
   send({ method: 'initialized', params: {} })
   return rpc
 }
