@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { Fault } from './contract.ts'
 import { databaseFiles } from './privacy.ts'
 import { readText, VaultFiles } from './brain/files.ts'
-import { decode, fingerprint, markdown } from './brain/model.ts'
+import { decode, fingerprint, markdown, type Revision } from './brain/model.ts'
 import { resolveNative } from './native/process.ts'
 import { version } from './version.ts'
 
@@ -67,12 +67,10 @@ function snapshot(source: string, destination: string, ledger = false) {
 // unrelated Obsidian folders or trust file names supplied in a manifest.
 function notes(ledger: string, files: VaultFiles, restore: boolean) {
   return inspect(ledger, db => {
-    const rows = db.prepare(`SELECT r.entry, r.id, r.version FROM revisions r
-      JOIN (SELECT id, MAX(version) v FROM revisions GROUP BY id) h ON r.id=h.id AND r.version=h.v`)
+    const rows = db.prepare('SELECT entry, id, version FROM revisions ORDER BY id, version')
     let count = 0
-    for (const row of rows.iterate()) {
-      const entry = decode(row.entry)
-      if (entry.id !== row.id || entry.revision !== row.version) throw new Fault('BACKUP_INVALID')
+    let prior: Revision | undefined
+    function checkHead(entry: Revision) {
       const path = files.path(entry.id)
       if (restore && entry.note) {
         const body = markdown(entry.id, entry.revision, entry.note)!
@@ -81,6 +79,23 @@ function notes(ledger: string, files: VaultFiles, restore: boolean) {
       if (fingerprint(readText(path)) !== entry.hash) throw new Fault('MEMORY_CONFLICT')
       if (entry.note) count++
     }
+    for (const row of rows.iterate()) {
+      let entry: Revision
+      try { entry = decode(row.entry) } catch { throw new Fault('BACKUP_INVALID') }
+      if (prior && prior.id !== entry.id) {
+        checkHead(prior)
+        prior = undefined
+      }
+      // Adoption records the external edit as its before-image.
+      if (entry.id !== row.id || entry.revision !== row.version ||
+          entry.revision !== (prior?.revision ?? 0) + 1 ||
+          (entry.action !== 'adopt' && entry.previous !== (prior?.hash ?? null)) ||
+          (entry.action === 'rollback' && (!entry.target || entry.target >= entry.revision))) {
+        throw new Fault('BACKUP_INVALID')
+      }
+      prior = entry
+    }
+    if (prior) checkHead(prior)
     return count
   })
 }

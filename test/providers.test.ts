@@ -110,6 +110,24 @@ test('FreeLLM excludes unavailable and routed models and requires a report', asy
   assert.equal((await core.run('Chat', 'test')).task.error, 'INVALID_RESPONSE')
 })
 
+test('FreeLLM holds early text until the selected model is confirmed', async t => {
+  let model: string | undefined
+  const core = await api(t, (req, res) => {
+    if (req.method === 'GET') return res.end(models)
+    res.setHeader('content-type', 'text/event-stream')
+    res.write('data: {"choices":[{"delta":{"content":"early"}}]}\n\n')
+    const final = { model, choices: [{ delta: { content: ' text' }, finish_reason: 'stop' }] }
+    res.end('data: ' + JSON.stringify(final) + '\n\ndata: [DONE]\n\n')
+  })
+  await core.register({ ...apiAgent, provider: 'freellm', effort: undefined })
+  for (model of [undefined, 'other', 'demo']) {
+    let text = ''
+    const result = await core.run('Chat', 'test', undefined, { onDelta: chunk => { text += chunk } })
+    assert.equal(text, model === 'demo' ? 'early text' : '')
+    assert.equal(result.task.state, model === 'demo' ? 'succeeded' : 'failed')
+  }
+})
+
 test('API scopes auth, negotiates effort and decodes fragmented UTF-8 SSE', async t => {
   const core = await api(t, async (req, res) => {
     assert.ok(req.headers.authorization === 'Bearer PRIVATE')

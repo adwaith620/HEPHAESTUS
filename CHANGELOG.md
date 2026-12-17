@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0-rc.2 · Stable release preparation
+
+* Withhold FreeLLMAPI text until the selected model is reported. Reject mismatches immediately.
+* Check historical revisions and revision continuity during backup and restore. An unreadable earlier revision now stops recovery even when the current Markdown is intact.
+* Support stable source version numbers and verify packaged source against Git before extracting it. CI exercises Chrome and clean archive installation on each platform.
+* No database schema change. Read the [upgrade and qualification guide](docs/release.md) before installing.
+
 ## 0.7.0-rc.1 · Phase 7
 
 Source candidate for local evaluation. See [release gates and operator instructions](docs/release.md).

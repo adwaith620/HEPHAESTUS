@@ -1,6 +1,6 @@
 {
   "name": "@adwaith620/hephaestus",
-  "version": "0.7.0-rc.1",
+  "version": "0.7.0-rc.2",
   "private": true,
   "description": "Local-first multi-agent orchestration and Hephaestus Studio",
   "license": "Apache-2.0",
@@ -16,6 +16,7 @@
     "benchmark:live": "node tools/live-benchmark.ts",
     "release:check": "node tools/release.mjs --check",
     "release:prepare": "node tools/release.mjs",
+    "release:verify": "node tools/release.mjs --verify",
     "release:rehearse": "node tools/rehearse.mjs",
     "studio": "node src/cli.ts studio",
     "test:studio": "node --test test/studio-browser.ts",

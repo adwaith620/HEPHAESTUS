@@ -21,6 +21,7 @@ const build = () => {
   return sums
 }
 assert.equal(build(), build(), 'Repeated builds differ')
+execFileSync(process.execPath, ['tools/release.mjs', '--verify'], options)
 const dir = mkdtempSync(join(tmpdir(), 'heph-rc-'))
 try {
   execFileSync('tar', ['-xzf', join('dist', base + '.tar.gz'), '-C', dir], options)

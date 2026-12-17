@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { checksums, releaseName, verifyArtifacts } from './artifacts.ts'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,11 +10,13 @@ const read = path => readFileSync(path, 'utf8')
 const pkg = JSON.parse(read('package.json'))
 const lock = JSON.parse(read('package-lock.json'))
 const check = (ok, reason) => { if (!ok) throw Error(reason) }
-check(pkg.private && pkg.license === 'Apache-2.0' && /^0\.\d+\.\d+-rc\.\d+$/.test(pkg.version), 'Review release metadata.')
+const name = releaseName(pkg.version)
+check(pkg.private === true && pkg.name === '@adwaith620/hephaestus' && pkg.license === 'Apache-2.0', 'Review release metadata.')
+check(!process.argv[2] || ['--check', '--verify'].includes(process.argv[2]), 'Unknown release mode.')
 check(lock.version === pkg.version && lock.packages[''].version === pkg.version, 'Lockfile version mismatch.')
 for (const path of ['README.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/release.md',
   'docs/audit.md', 'docs/performance.md', 'THIRD_PARTY_NOTICES.md']) check(read(path).length, 'Missing ' + path)
-check(read('CHANGELOG.md').includes(pkg.version), 'Update the changelog.')
+check(read('CHANGELOG.md').split(/\r?\n/).some(line => line.split(' · ')[0] === '## ' + pkg.version), 'Update the changelog.')
 const licenses = new Set(['MIT', 'Apache-2.0', 'OFL-1.1', 'ISC'])
 const components = Object.entries(lock.packages).filter(([path]) => path).map(([path, item]) => {
   check(licenses.has(item.license), 'Review license for ' + path)
@@ -40,13 +42,22 @@ for (const entry of entries) {
     check(!confidential(text) && !/127\.0\.0\.1:\d+\/#[a-f0-9]{64}/i.test(text), 'Review potential secret in ' + path)
   }
 }
-const name = 'hephaestus-' + pkg.version
+const prefix = '--prefix=' + name + '/'
+const expected = Buffer.from(JSON.stringify({ version: pkg.version, commit, components }, null, 2) + '\n')
+const artifact = file => readFileSync(join('dist', file))
+if (process.argv[2] === '--verify') {
+  const tar = execFileSync('git', ['archive', '--format=tar', prefix, commit], {
+    windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+  })
+  verifyArtifacts(name, tar, expected, artifact)
+  console.log('Verified archive, inventory and checksums against ' + commit)
+  process.exit(0)
+}
 mkdirSync('dist', { recursive: true })
 const archive = name + '.tar.gz'
 const inventory = name + '.inventory.json'
-git('archive', '--format=tar.gz', '--prefix=' + name + '/', '--output=' + join('dist', archive), commit)
-writeFileSync(join('dist', inventory), JSON.stringify({ version: pkg.version, commit, components }, null, 2) + '\n')
-const digest = path => createHash('sha256').update(readFileSync(join('dist', path))).digest('hex')
-const hashes = [archive, inventory].map(file => digest(file) + '  ' + file).join('\n') + '\n'
+git('archive', '--format=tar.gz', prefix, '--output=' + join('dist', archive), commit)
+writeFileSync(join('dist', inventory), expected)
+const hashes = checksums(name, artifact(archive), artifact(inventory))
 writeFileSync(join('dist', name + '.sha256'), hashes)
 console.log(commit + '\n' + hashes)

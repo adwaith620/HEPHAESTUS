@@ -21,6 +21,9 @@ jobs:
           package-manager-cache: false
       - run: npm run setup
       - run: npm run verify
+      - run: npm run test:studio
+        env:
+          STUDIO_BROWSER: chrome
       - run: npm run release:check
-      - run: npm run release:prepare
+      - run: npm run release:rehearse
       - run: npm run benchmark

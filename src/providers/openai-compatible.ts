@@ -121,6 +121,8 @@ async function complete(run: Execution) {
   let reported: string | undefined
   let reportedEffort: string | undefined
   let output = ''
+  let emitted = 0
+  const requireModel = run.agent.provider === 'freellm'
   let finished = false
   function accept(raw: unknown) {
     const parsed = part.safeParse(raw)
@@ -133,7 +135,7 @@ async function complete(run: Execution) {
       if (effort && effort !== reportedEffort) throw new Fault('SELECTION_MISMATCH')
     }
     if (chunk.model) {
-      if (reported && reported !== chunk.model) throw new Fault('SELECTION_MISMATCH')
+      if (model !== chunk.model) throw new Fault('SELECTION_MISMATCH')
       reported = chunk.model
     }
     for (const choice of chunk.choices ?? []) {
@@ -142,12 +144,16 @@ async function complete(run: Execution) {
       if (message?.tool_calls) throw new Fault('PERMISSION_DENIED')
       if (message?.content) {
         output += message.content
-        if (!reported || reported === model) run.onDelta?.(message.content)
       }
       if (choice.finish_reason) {
         if (choice.finish_reason !== 'stop') throw new Fault('INCOMPLETE_TURN')
         finished = true
       }
+    }
+    // A pinned gateway can announce its model after the first text frame.
+    if ((!requireModel || reported) && output.length > emitted) {
+      run.onDelta?.(output.slice(emitted))
+      emitted = output.length
     }
   }
   try {
@@ -162,7 +168,7 @@ async function complete(run: Execution) {
     throw new Fault('INVALID_RESPONSE')
   }
   if (!finished || !output) throw new Fault('INCOMPLETE_TURN')
-  if (run.agent.provider === 'freellm' && !reported) throw new Fault('INVALID_RESPONSE')
+  if (requireModel && !reported) throw new Fault('INVALID_RESPONSE')
   return { output, reported: reported ? { model: reported, ...(reportedEffort && { effort: reportedEffort }) } : null }
 }
 

@@ -4,6 +4,8 @@ Reviewed 16 December 2026 for 0.7.0-rc.1. This is a first-party source review wi
 
 ## Findings and checks
 
+The 17 December 2026 follow-up for rc.2 repeated the Windows npm checks with the same results. The pinned FreeLLMAPI profile buffers early text until its selected model is reported. An incompatible report fails the turn. Already delivered text cannot be recalled if a later frame changes the report. The generic profile still permits missing reports. Backup and restore now validate historical revisions in addition to the current file. The [artifact verifier](release.md#verify-source-artifacts) checks release files against a trusted checkout.
+
 | Area | Finding and action | Verification and remaining risk |
 | --- | --- | --- |
 | Studio | Task and report responses exposed unnecessary native session identifiers. Return a resume flag and remove native IDs, owner and workspace fields from those responses. Compare the launch credential with a timing-safe comparison. | The release suite checks streamed responses, history and workflow reports. Loopback tests cover access control. Anyone holding the launch key has operator rights. Agent text may still contain private data. |
@@ -22,5 +24,7 @@ The Windows installation reported zero known vulnerabilities via [npm audit](htt
 The lockfile contains 44 dependency records including platform-specific optional binaries. Declared licenses are MIT, ISC, Apache-2.0 and OFL-1.1. Release checks validate the declared license set, npm registry origin and SHA-512 integrity fields. Retain [Apache-2.0](../LICENSE), [third-party notices](../THIRD_PARTY_NOTICES.md) and upstream terms. The candidate distributes project source. It excludes installed dependencies and proprietary harnesses. Recheck attribution, upstream NOTICE files, fonts and binary terms before shipping prebuilt bundles.
 
 ## Naming and release decision
+
+The 17 December recheck also found [an overlapping agent workflow project](https://github.com/amurshak/hephaestus). Use the full repository identity `adwaith620/HEPHAESTUS` when identifying this candidate. If another program uses `~/.hephaestus`, select a separate private absolute `HEPHAESTUS_HOME` before starting Studio or the CLI. The release checker now enforces the scoped private npm identity. A brand decision remains open.
 
 The [unscoped npm package](https://www.npmjs.com/package/hephaestus) was already taken at version 0.2.1. Another [AI project using Hephaestus](https://github.com/Nakul-Sinha/hephaestus) also surfaced. No public version was returned for the proposed scoped package during the check. This does not establish reservation or trademark rights. Retain the working name and private package setting for evaluation. Before public branding or package publication, complete a jurisdiction-specific [clearance search](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks), resolve conflicts and secure explicit release approval.

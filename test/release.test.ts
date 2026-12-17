@@ -83,6 +83,23 @@ test('v1 snapshot migrates on first open without changing the original or losing
   assert.deepEqual(readFileSync(file), before)
 })
 
+test('backup verifies older revisions and accepts an explicitly adopted edit', async t => {
+  const { home, file, vault, dest, next } = fixture(t)
+  new Store(file).close()
+  const brain = new Vault(vault)
+  try {
+    await brain.change({ action: 'put', id: 'one', note }, async () => true)
+    appendFileSync(join(vault, 'Hephaestus', 'one.md'), 'edited')
+    await brain.change({ action: 'adopt', id: 'one' }, async () => true)
+    await brain.change({ action: 'rollback', id: 'one', target: 1 }, async () => true)
+  } finally { brain.close() }
+  assert.equal((await backup(home, dest)).notes, 1)
+  const db = new DatabaseSync(join(vault, 'Hephaestus', '.history', 'revisions.sqlite'))
+  try { db.exec("UPDATE revisions SET entry='{}' WHERE version=1") } finally { db.close() }
+  await assert.rejects(backup(home, next), /BACKUP_INVALID/)
+  assert.equal(existsSync(join(next, 'manifest.json')), false)
+})
+
 test('backup refuses unreviewed edits and restore refuses a changed database', async t => {
   const { home, file, vault, dest, next } = fixture(t)
   new Store(file).close()

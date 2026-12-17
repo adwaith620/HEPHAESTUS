@@ -49,13 +49,27 @@ Backups use SQLite [VACUUM INTO](https://www.sqlite.org/lang_vacuum.html) and a 
 
 If a snapshot fails, discard the incomplete destination after review and choose a fresh path. Check for active owners before `recover` and `flow show ID`, reconcile pending notes using `brain recover ID`, and review external edits before adoption. Never force a schema downgrade. To roll back, stop all clients and select the old checkout and untouched home and vault. Reconcile any later writes manually. Removing a checkout removes its installed tooling. State and vaults persist separately.
 
+## Verify source artifacts
+
+Start in an independently trusted, clean checkout of the exact release commit. Install with `npm run setup`. Put the three matching hephaestus-VERSION files from GitHub Releases in `dist`. Run `npm run release:verify` before extraction. This read-only operation checks the SHA-256 file, recomputes the inventory from the checked-out lockfile and compares the decompressed source archive byte for byte with Git's tar output. A changed Git archiver or local export settings may require investigation. Never run prepare or rehearse over downloads you intend to check. Both commands replace local artifacts for the current version.
+
+The trusted commit is the reference point. A self-consistent checksum file alone does not authenticate the publisher. Keep the original downloads and investigate any discrepancy before using the archive.
+
 ## Qualification checklist
 
-* Inspect the exact commit in [Actions](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). Require all six jobs, Node 24 and 26 on Windows, Linux and [macOS Intel](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Each job installs, verifies, checks metadata, prepares a local candidate and benchmarks. A queued or cancelled job supplies no platform evidence.
+* Inspect the exact commit in [Actions](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). Require all six jobs, Node 24 and 26 on Windows, Linux and [macOS Intel](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Each job installs, verifies, runs Studio in headless Chrome with the offline adapter, checks metadata, rehearses source installation and benchmarks. A queued or cancelled job supplies no platform evidence.
 * Recheck `npm audit`, `npm audit signatures`, [licensing and security](audit.md), manual source and screenshot review, and the [changelog](../CHANGELOG.md). Rehearse migration with disposable state. Review [performance](performance.md) and repeat the [browser test](studio.md#verification).
 * With separate live authorization, follow the agent guides and run `test:live`, `test:brain:live`, `test:flow:live`, `test:providers:live` for each profile and `test:studio` via npm. Live inference consumes quota. Keep tokens and raw transcripts out of CI.
 * From a clean trusted Git checkout run `npm run release:check` for metadata and `npm run release:prepare` for a source archive, dependency inventory and SHA-256 file in dist. Review changes if an unexpected file, license or credential pattern stops packaging. Run `npm run release:rehearse` with Git and tar to build twice, verify identical local checksums, extract, install and run the suite from the archive. Byte identity across Git or compression versions is unproven.
 * Keep the npm package private. No command uploads, signs, tags or publishes artifacts. Resolve naming, review platform and provider gaps, establish artifact provenance and obtain explicit release approval before distribution.
+
+## First stable source release
+
+The proposed version is 0.7.0. Keep rc.1 immutable. After resolving the [name review](audit.md#naming-and-release-decision), update package and lock versions together, add an exact changelog heading and update the README. Retest the resulting commit using the checklist above. Changing the version changes the runtime identifier, inventory and source archive. Never rename an earlier candidate's files for promotion. Compare all six build hashes and independently verify the final downloads against the approved commit.
+
+## Windows live record · 17 December 2026
+
+During rc.2 preparation, Codex and Antigravity passed fresh and resumed turns, shared retrieval across two revisions, mid-task consultation, independent review and the Edge Studio workflow. Claude Code via the gateway and OpenCode via ACP passed session recall. Both HTTP profiles passed the streaming and exact reply checks with gemini-3.5-flash-lite on one local FreeLLMAPI gateway. These results cover only the tested profiles on Windows. Linux and macOS CI exercises browser and protocol fixtures without provider accounts.
 
 ## Windows live record · 16 December 2026
 
