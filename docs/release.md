@@ -1,5 +1,7 @@
 # Installation, recovery and release
 
+The Windows records below describe earlier builds. For Phase 8 follow the [current restrictions](PROVIDER_COMPLIANCE.md) and [verification report](PHASE_8_REPORT.md). Use a backup and a new state directory when testing an older reader. New fields in existing JSON records can be rejected by older strict readers.
+
 ## Install from source
 
 Use Git, npm and Node 24.12+ or 26.4+ within those major versions. Use a current security patch. The CLI uses [Node SQLite](https://nodejs.org/api/sqlite.html) and runs TypeScript directly. No global npm install, account, browser download or native agent is required for the offline CLI.

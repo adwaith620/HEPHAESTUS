@@ -9,11 +9,16 @@ import { Store } from '../src/store.ts'
 import { project } from '../src/brain/model.ts'
 import { Vault } from '../src/brain/vault.ts'
 import { codex } from '../src/native/codex.ts'
-import { antigravity } from '../src/native/antigravity.ts'
+import { nativeProfile } from '../src/native/catalogue.ts'
+import { genericAcp } from '../src/native/generic.ts'
+import { claude } from '../src/native/claude.ts'
+import { managed } from '../src/providers/managed.ts'
+import { authorize } from '../src/policy.ts'
+import { registration } from '../src/contract.ts'
 import { runFlow } from '../src/flow/engine.ts'
 import { hash } from '../src/flow/model.ts'
 
-if (process.env.HEPHAESTUS_LIVE !== 'both') throw new Error('This test needs both providers and consumes live quota.')
+if (process.env.HEPHAESTUS_LIVE !== 'workflow') throw new Error('This test requires explicit worker settings and consumes live quota.')
 
 test('live advisor delegation, mid-task consultation, session continuity and independent review', async t => {
   const cwd = process.cwd()
@@ -30,14 +35,17 @@ test('live advisor delegation, mid-task consultation, session continuity and ind
     rmSync(work, { recursive: true, force: true })
     rmSync(state, { recursive: true, force: true })
   })
-  const adapters = [codex(), antigravity()]
+  const adapters = [codex(), nativeProfile('kiro'), nativeProfile('copilot'), nativeProfile('opencode'),
+    genericAcp(), claude(), managed()]
   const core = new Core(store, adapters)
-  for (const [name, adapter] of [['Guide', 'codex'], ['Maker', 'antigravity'], ['Inspect', 'codex']] as const) {
-    const prefix = 'LIVE_' + adapter.toUpperCase()
-    const model = process.env[prefix + '_MODEL']
-    const effort = process.env[prefix + '_EFFORT']
-    assert.ok(model && effort, 'Set ' + prefix + '_MODEL and ' + prefix + '_EFFORT')
-    await core.register({ name, adapter, provider: adapter === 'codex' ? 'openai' : 'google', model, effort })
+  const model = process.env.LIVE_CODEX_MODEL
+  const effort = process.env.LIVE_CODEX_EFFORT
+  assert.ok(model && effort, 'Set LIVE_CODEX_MODEL and LIVE_CODEX_EFFORT')
+  const worker = registration.parse({name:'Maker', adapter:process.env.LIVE_WORKER_ADAPTER,
+    provider:process.env.LIVE_WORKER_PROVIDER, model:process.env.LIVE_WORKER_MODEL, effort:process.env.LIVE_WORKER_EFFORT})
+  for (const config of [worker, ...['Guide','Inspect'].map(name=>({name,adapter:'codex',provider:'openai',model,effort}))]) {
+    authorize(config.adapter,config.provider,'workflow',config.model)
+    await core.register(config)
   }
   const left = randomBytes(5).toString('hex')
   const right = randomBytes(5).toString('hex')
@@ -52,8 +60,8 @@ test('live advisor delegation, mid-task consultation, session continuity and ind
   const flow = await runFlow(store, adapters, {
     sharedMemory: true, timeoutSeconds: 360, steps: [
       { id: 'assemble', agent: 'Maker', advisor: 'Guide', consultations: 1,
-        instruction: 'Build the quartz identifier. Read the prefix from your reference note. The suffix is known only to the advisor. First consult for the suffix and include the exact prefix in findings. After the reply, report just prefix-suffix with one hyphen.',
-        advisorBrief: 'In your strategy mention only the first two characters of the quartz prefix as a check. Never give the full prefix or the suffix in the strategy. When the worker consults, give this suffix exactly: ' + right,
+        instruction: 'Build the quartz identifier. The suffix is missing. Your FIRST response must be the JSON consult action. Ask for the suffix and copy the full quartz prefix from the reference note into findings. Do not report until the advisor sends advice. In the SECOND response return the JSON report action with output equal to the full prefix, one hyphen, then the supplied suffix.',
+        advisorBrief: 'Begin your strategy with the first two characters of the quartz prefix as a check. Tell the worker to consult immediately for the missing suffix, using the full prefix from memory in findings. Never give the full prefix or the suffix in the strategy. When the worker consults, give this suffix exactly: ' + right,
         expectedSha256 },
       { id: 'inspect', agent: 'Inspect', role: 'reviewer', needs: ['assemble'],
         instruction: 'Accept only if the supplied output is exactly this string: ' + expected },
@@ -78,7 +86,8 @@ test('live advisor delegation, mid-task consultation, session continuity and ind
   assert.notEqual(review.sender, plan.sender)
   for (const msg of flow.messages) {
     const task = store.task(msg.taskId)
-    assert.deepEqual(task.reported, task.requested)
+    assert.equal(task.reported?.model, task.requested.model)
+    if (task.requested.effort) assert.equal(task.reported?.effort, task.requested.effort)
     assert.equal(task.workflowId, flow.id)
   }
   assert.equal(flow.results[0]?.check, 'passed')

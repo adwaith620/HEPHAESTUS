@@ -1,5 +1,7 @@
 # Shared AI Brain
 
+The [provider policy](PROVIDER_COMPLIANCE.md) also applies to reader identities and MCP startup. Memory off on an agent overrides launcher grants. Restart readers when revoking access. Team access requires every participant to be authorized. Existing provider sessions may still contain earlier context.
+
 Hephaestus can add relevant, user-approved Markdown notes to a task before a native agent receives it. Memory is off by default. Only approved readers receive notes. The CLI never interprets task text, provider output, a repository instruction or an MCP message as permission to remember something.
 
 ## Try it locally

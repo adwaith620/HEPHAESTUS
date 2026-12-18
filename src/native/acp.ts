@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { version } from '../version.ts'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, ndJsonStream, PROTOCOL_VERSION, type NewSessionRequest, type SessionConfigOption } from '@agentclientprotocol/sdk'
@@ -28,7 +29,7 @@ function readSelection(options: Options): Selection {
   return { model, effort: option(options, 'thought_level')?.current }
 }
 
-async function session(proc: NativeProcess, key: string, model?: string, context?: Connected, cwd = process.cwd()) {
+async function session(proc: NativeProcess, key: string, expected: string | undefined, model?: string, context?: Connected, cwd = process.cwd()) {
   let run: Execution | undefined
   let active = false
   let id: string
@@ -37,14 +38,19 @@ async function session(proc: NativeProcess, key: string, model?: string, context
   const app = new ClientApp()
     .onRequest('session/request_permission', () => {
       proc.fail(new Fault('PERMISSION_DENIED'))
+      run?.onEvent?.({ type: 'permission_denied', status: 'denied' })
       return { outcome: { outcome: 'cancelled' as const } }
     })
     .onNotification('session/update', ({ params }) => {
       if (!active || params.sessionId !== id || run?.signal.aborted) return
       const update = params.update
       if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+        if (output.length + update.content.text.length > 16 * 1024 * 1024) return proc.fail(new Fault('RESOURCE_LIMIT'))
         output += update.content.text
         try { run?.onDelta?.(update.content.text) }
+        catch { proc.fail(new Fault('ADAPTER_FAILED')) }
+      } else if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
+        try { run?.onEvent?.({ type: update.sessionUpdate, status: update.status ?? undefined }) }
         catch { proc.fail(new Fault('ADAPTER_FAILED')) }
       } else if (update.sessionUpdate === 'current_mode_update') {
         if (!safeMode(update.currentModeId)) proc.fail(new Fault('PERMISSION_DENIED'))
@@ -67,10 +73,18 @@ async function session(proc: NativeProcess, key: string, model?: string, context
     clientInfo: { name: 'hephaestus', version },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
+  if (expected && init.agentInfo?.name !== expected) throw new Fault('INTEGRITY_FAILED')
   const caps = init.agentCapabilities
   const canResume = Boolean(caps?.sessionCapabilities?.resume)
   const sessions = canResume || Boolean(caps?.loadSession)
   const base: NewSessionRequest = { cwd, mcpServers: [] }
+  // The peer owns stdio server startup. Never take commands from a registry,
+  // model, browser or workspace. No external tools during a team workflow.
+  if (key === 'acp' && context?.mode === 'single' && context.agent.tools !== 'off' &&
+      process.env.HEPHAESTUS_ACP_TEXT_TOOLS === context.agent.name) {
+    base.mcpServers.push({name:'hephaestus-text',command:process.execPath,
+      args:[fileURLToPath(new URL('./text-mcp.ts',import.meta.url))],env:[]})
+  }
   let options: Options
   if (context?.resume) {
     if (!sessions) throw new Fault('SESSION_UNAVAILABLE')
@@ -108,13 +122,24 @@ async function session(proc: NativeProcess, key: string, model?: string, context
   const info: Capabilities = {
     models: ids.map(value => ({ id: value, efforts: value === models.current ? efforts : [] })),
     streaming: true, cancellation: true, sessions,
+    acp: { name: identifier.safeParse(init.agentInfo?.name).data, protocol: init.protocolVersion,
+      authMethods: (init.authMethods ?? []).map(m => m.id).filter(v => identifier.safeParse(v).success),
+      options: (options ?? []).map(o => o.id).filter(v => identifier.safeParse(v).success),
+      close: !!caps?.sessionCapabilities?.close, load: !!caps?.loadSession, resume: canResume },
   }
-  if (!context) return { info }
+  if (!context) {
+    if (caps?.sessionCapabilities?.close) await agent.request('session/close', { sessionId: id })
+    return { info }
+  }
   run = context.prepare(info)
   const mode = option(options, 'mode')
   // Some clients (including OpenCode) start in a write-capable build mode.
   // Only move to an explicitly advertised plan mode. Never auto-approve.
-  if (key === 'acp' && mode?.current === 'build' && mode.values.includes('plan')) await set('mode', 'plan')
+  const preferred = key === 'acp' && process.env.HEPHAESTUS_ACP_CUSTOM_MODE
+  if (preferred) {
+    if (!safeMode(preferred) || !mode?.values.includes(preferred)) throw new Fault('PERMISSION_DENIED')
+    await set('mode', preferred)
+  } else if ((key === 'acp' || key === 'opencode') && mode?.current === 'build' && mode.values.includes('plan')) await set('mode', 'plan')
   if (run.configured.effort) await set('thought_level', run.configured.effort)
   reported = readSelection(options)
   if (reported.model !== model || (run.configured.effort && reported.effort !== run.configured.effort)) {
@@ -131,13 +156,15 @@ async function session(proc: NativeProcess, key: string, model?: string, context
   })
   active = false
   if (completed.stopReason !== 'end_turn') throw new Fault('INCOMPLETE_TURN')
-  return { info, response: { output, sessionId: id, reported } }
+  if (!sessions && caps?.sessionCapabilities?.close) await agent.request('session/close', { sessionId: id })
+  return { info, response: { output, ...(sessions && { sessionId: id }), reported } }
 }
 
 export function acpAdapter(key: string, command: (provider: string) => Launch): Adapter {
   async function executeConnected(context: Connected) {
-    return withNative(command(context.agent.provider), context.signal, async proc => {
-      const { response } = await session(proc, key, context.agent.model, context, context.cwd)
+    const launch = command(context.agent.provider)
+    return withNative(launch, context.signal, async proc => {
+      const { response } = await session(proc, key, launch.identity, context.agent.model, context, context.cwd)
       if (!response) throw new Fault('INVALID_RESPONSE')
       return response
     }, context.cwd)
@@ -146,7 +173,8 @@ export function acpAdapter(key: string, command: (provider: string) => Launch): 
     key,
     executeConnected,
     async discover(provider, signal, model, cwd) {
-      return withNative(command(provider), signal, async proc => (await session(proc, key, model, undefined, cwd)).info, cwd)
+      const launch = command(provider)
+      return withNative(launch, signal, async proc => (await session(proc, key, launch.identity, model, undefined, cwd)).info, cwd)
     },
     execute: run => executeConnected({ ...run, prepare: () => run }),
   }

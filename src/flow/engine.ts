@@ -1,3 +1,4 @@
+import { authorizeAgent } from '../policy.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,14 +19,26 @@ type Options = {
 
 export async function runFlow(store: Store, adapters: Adapter[], input: unknown, options: Options = {}) {
   const config = plan(input)
-  const ids = config.steps.flatMap(s => [store.agent(s.agent).id, ...(s.advisor ? [store.agent(s.advisor).id] : [])])
+  const ids: string[] = []
+  const revisions: Array<number | undefined> = []
+  const scope = workspace()
+  for (const step of config.steps) {
+    for (const name of [step.agent, step.advisor]) {
+      if (!name) continue
+      const agent = store.agent(name)
+      if (agent.here && agent.bound !== scope) throw new Fault('PERMISSION_DENIED')
+      authorizeAgent(agent, 'workflow')
+      ids.push(agent.id)
+      revisions.push(agent.revision)
+    }
+  }
   if (config.sharedMemory && (!options.memory || ids.some(id => !options.memory?.allowed.includes(id)))) {
     throw new Fault('PERMISSION_DENIED')
   }
   const core = new Core(store, adapters, config.sharedMemory ? options.memory?.reader : undefined)
-  const configHash = hash(JSON.stringify({ config, ids }))
+  const configHash = hash(JSON.stringify({ config, ids, ...(revisions.some(Boolean) && {revisions}) }))
   const prior = options.retryOf ? store.flow(options.retryOf) : undefined
-  if (prior && (prior.configHash !== configHash || prior.workspace !== workspace() ||
+  if (prior && (prior.configHash !== configHash || prior.workspace !== scope ||
     prior.state === 'running' || prior.state === 'succeeded')) throw new Fault('INVALID_FLOW')
   // On disagreement, retry each voter and all steps that depend on those votes.
   const refresh = new Set(prior?.agreement === false ? config.consensus : [])
@@ -33,7 +46,7 @@ export async function runFlow(store: Store, adapters: Adapter[], input: unknown,
     for (const step of config.steps) if (step.needs.some(dep => refresh.has(dep))) refresh.add(step.id)
   }
   const run: Workflow = {
-    version: 1, id: randomUUID(), owner: process.pid, configHash, workspace: workspace(),
+    version: 1, id: randomUUID(), owner: process.pid, configHash, workspace: scope,
     state: 'running', retryOf: prior?.id ?? null, started: new Date().toISOString(), ended: null,
     messages: [], agreement: null, error: null,
     results: config.steps.map(s => {

@@ -1,3 +1,5 @@
+import { cached, refreshRegistry } from '../registry.ts'
+import { catalogue, runtimeHint } from './catalogue.ts'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync } from 'node:fs'
@@ -7,7 +9,7 @@ import { z } from 'zod'
 import { Fault, identifier, type Adapter } from '../contract.ts'
 import { Core } from '../core.ts'
 import { resolveNative } from '../native/process.ts'
-import type { Store } from '../store.ts'
+import { Store } from '../store.ts'
 import { runFlow } from '../flow/engine.ts'
 import { confidential, redact } from '../privacy.ts'
 import { version } from '../version.ts'
@@ -99,10 +101,58 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
     }
     return prefs
   }
+  function registryView(data: NonNullable<ReturnType<typeof cached>>) {
+    return {...data, agents: data.agents.map(a => ({...a, installed:runtimeHint(a.id)}))}
+  }
   const actions = {
+    catalogue() {
+      const data = cached(store)
+      return { profiles:catalogue(adapters,store.agents().filter(a => !a.here || a.bound === scope)),
+        registry:data && registryView(data) }
+    },
+    async refreshRegistry() { return registryView(await refreshRegistry(store)) },
+    async probe(data: unknown) {
+      const { adapter, provider, model, effort } = z.strictObject({
+        confirm: z.literal(true), adapter: key, provider: key, model: identifier, effort: identifier.optional(),
+      }).parse(data)
+      const job = controller()
+      const id = randomUUID()
+      const scratch = new Store(':memory:')
+      jobs.set(id, job)
+      try {
+        const signal = AbortSignal.any([shutdown.signal, job.signal, AbortSignal.timeout(90000)])
+        const isolated = new Core(scratch, adapters)
+        await isolated.register({ name: 'Probe', adapter, provider, model, effort, memory: 'off',
+          ...(adapter === 'managed' && { tools: 'off' }) }, signal)
+        const code = randomUUID().slice(0, 8)
+        const { task, output } = await isolated.run('Probe',
+          'No tools. Respond only with this code as plain text or a JSON object with a code field. ' + code, signal)
+        if (task.state !== 'succeeded') throw new Fault(task.error ?? 'INCOMPLETE_TURN')
+        if (adapter !== 'mock' && output?.trim() !== code) {
+          let parsed: unknown
+          try { parsed = JSON.parse(output ?? '') } catch { throw new Fault('CHECK_FAILED') }
+          if (!z.strictObject({ code: z.literal(code) }).safeParse(parsed).success) throw new Fault('CHECK_FAILED')
+        }
+        return { offline: adapter === 'mock', reported: task.reported }
+      } finally {
+        jobs.delete(id)
+        scratch.close()
+      }
+    },
+    async edit(data:unknown) {
+      const request = z.strictObject({id:z.uuid(),revision:z.int().nonnegative(),config:z.unknown()}).parse(data)
+      return core.edit(request.id,request.revision,request.config,shutdown.signal)
+    },
+    retire(data:unknown) {
+      const a = z.strictObject({name:key,id:z.uuid(),revision:z.int().nonnegative(),confirm:z.literal(true)}).parse(data)
+      core.retire(a.name,a.id,a.revision)
+      return true
+    },
     state() {
       const items = settings.list()
-      const agents = store.agents()
+      const agents = store.agents().filter(a=>!a.here || a.bound === scope)
+      const activeNames=new Set(agents.map(a=>a.name))
+      const prefs=team.parse(items.find(item => item.name === 'team')?.data ?? { main:null, advisors:[] })
       const allowed = permitted(store)
       const { tasks, flows } = store.timeline(scope)
       return {
@@ -111,7 +161,8 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
         adapters: adapters.map(a => a.key), agents, vault: root ?? null, localVault: localVault ?? null,
         categories: note.shape.category.options, project: project(),
         readers: vault ? agents.filter(a => allowed.includes(a.id)).map(a => a.name) : [],
-        team: team.parse(items.find(item => item.name === 'team')?.data ?? { main: null, advisors: [] }),
+        team: { main: prefs.main && activeNames.has(prefs.main) ? prefs.main : null,
+          advisors: prefs.advisors.filter(a=>activeNames.has(a.worker)&&activeNames.has(a.advisor)) },
         plans: items.filter(item => item.name.startsWith('flow:')).map(item => {
           const saved = savedPlan.parse(item.data)
           return { ...saved, spec: plan(saved.spec) }

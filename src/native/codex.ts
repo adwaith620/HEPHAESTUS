@@ -1,3 +1,4 @@
+import { authorize } from '../policy.ts'
 import { version } from '../version.ts'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
@@ -80,8 +81,13 @@ const threadSchema = z.object({
 })
 const turnSchema = z.object({ id: z.string(), status: z.string(), error: z.unknown().optional() })
 
-async function execute(proc: NativeProcess, request: Execution) {
+async function execute(proc: NativeProcess, request: Execution, expectedAuth?: string) {
   const rpc = await connect(proc)
+  if (expectedAuth) {
+    const state = z.object({ account: z.object({ type: z.string() }).nullable() }).safeParse(
+      await rpc.call('account/read', { refreshToken: false }))
+    if (!state.success || state.data.account?.type !== expectedAuth) throw new Fault('AUTH_REQUIRED')
+  }
   const { resume, configured: { model, effort }, prompt, signal } = request
   const started = threadSchema.parse(await rpc.call(resume ? 'thread/resume' : 'thread/start', {
     threadId: resume, cwd: request.cwd ?? process.cwd(), model, sandbox: 'read-only', approvalPolicy: 'on-request',
@@ -143,6 +149,7 @@ export function codex(launch?: Launch): Adapter {
       if (provider !== 'openai') throw new Fault('UNSUPPORTED_PROVIDER')
       return withNative(command(), signal, list, cwd)
     },
-    execute: request => withNative(command(), request.signal, proc => execute(proc, request), request.cwd),
+    execute: request => withNative(command(), request.signal, proc => execute(proc, request,
+      launch ? undefined : authorize('codex', request.agent.provider, request.mode).auth), request.cwd),
   }
 }

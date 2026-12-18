@@ -15,3 +15,27 @@ export function databaseFiles(file: string) {
     if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new Fault('UNSAFE_PATH')
   }
 }
+
+// Hold only suffixes that could complete the selected credential in a later
+// text frame. Do not expose a reflected bearer through streamed model output.
+export function protectReply(key: string | undefined, send?: (text: string) => void) {
+  let held = ''
+  function check(value: unknown) {
+    if (key && JSON.stringify(value)?.includes(key)) throw new Fault('INVALID_RESPONSE')
+  }
+  function write(text: string) {
+    if (!send) return
+    if (!key) return send(text)
+    const next = held + text
+    if (next.includes(key)) throw new Fault('INVALID_RESPONSE')
+    let n = Math.min(next.length, key.length - 1)
+    while (n && !next.endsWith(key.slice(0,n))) n--
+    held = next.slice(next.length - n)
+    if (next.length > n) send(next.slice(0,next.length - n))
+  }
+  function finish() {
+    if (held) send?.(held)
+    held = ''
+  }
+  return {check,write,finish}
+}

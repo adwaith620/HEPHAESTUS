@@ -45,15 +45,23 @@ Search by note ID, body or category. Select a scope and category, edit Markdown 
 
 `npm run verify` runs type checking and offline tests including loopback authentication, workspace scoping, request validation, approval replay, conflicts and cancellation. `npm run test:studio` uses Playwright Core and an installed Microsoft Edge by default. Set `STUDIO_BROWSER=chrome` to use installed Chrome. With HEPHAESTUS_LIVE unset it uses only the offline mock, a temporary directory, a disposable vault and in-memory registry.
 
-To reproduce the native test, discover exact local options first and set the following variables in a trusted shell. The test uses real provider quota. The example uses PowerShell.
+The current test uses two separate Codex registrations with single and workflow permits under [the current policy](PROVIDER_COMPLIANCE.md). To exercise it, discover exact local options first and set the following variables in a trusted shell. The test uses real provider quota. The example uses PowerShell.
 
 ```powershell
-$env:HEPHAESTUS_LIVE = 'studio'
+$env:HEPHAESTUS_LIVE = 'studio-codex'
 $env:LIVE_CODEX_MODEL = 'CODEX_MODEL_ID'
 $env:LIVE_CODEX_EFFORT = 'CODEX_EFFORT'
-$env:LIVE_ANTIGRAVITY_MODEL = 'ANTIGRAVITY_MODEL_ID'
-$env:LIVE_ANTIGRAVITY_EFFORT = 'ANTIGRAVITY_EFFORT'
 npm run test:studio
 ```
 
-On 16 December 2026, the Windows Edge test registered Codex (gpt-6.3-astra, low) and Antigravity (gemini-4-hydrogen, low) through Studio. It cancelled a memory preview, approved a new preview, opened its history and retrieved the random reference code through a Codex mention. A two-step workflow passed the code from Antigravity to Codex and checked both replies. The browser reopened the report after reload, checked both routed messages and exercised narrow-screen navigation. These are local observations. They do not establish upstream inference identity or provider performance.
+On 18 December 2026 the Windows Edge test passed with two separate Codex registrations. It checked memory approval and retrieval, a chat mention, a two-step live handoff, a reopened report and mobile navigation.
+
+Historical result before the delegation restriction. On 16 December 2026, the Windows Edge test registered Codex (gpt-6.3-astra, low) and Antigravity (gemini-4-hydrogen, low) through Studio. It cancelled a memory preview, approved a new preview, opened its history and retrieved the random reference code through a Codex mention. A two-step workflow passed the code from Antigravity to Codex and checked both replies. The browser reopened the report after reload, checked both routed messages and exercised narrow-screen navigation. These are local observations. They do not establish upstream inference identity or provider performance.
+
+## Phase 8 catalogue
+
+Open Agents → Catalogue to search the policy index. Filter Native, General purpose, API, Local, ACP, Community, Custom or Offline. Refresh ACP registry contacts the official CDN and replaces cached metadata only. A registry project link leaves the app. Inspect publisher and license before considering software. An executable detection or successful discovery is insufficient to establish account access.
+
+Review the selected profile and [launcher requirements](PROVIDER_COMPLIANCE.md). Configure credentials, hashes and trusted paths outside the browser and restart. Use Connect or New agent, discover actual settings, select a model and optionally an advertised effort. Identity, role and access controls let you edit the display name, default workflow role, instructions, current workspace binding, tool policy and memory restriction. Native controls stay in the native client. Memory can only narrow an existing launcher grant. Instructions are plaintext in the registry and are sent to the chosen agent.
+
+Check validates model settings without an inference prompt. Test inference asks before sending a fixed random challenge in a temporary registration with memory off. An exact response does not prove model identity. The provider may store the turn. Send a minimal chat turn to test inference if authorized to spend quota. Runs shows selection evidence and reported token usage where supplied. Mentions, team settings and plans use the permanent handle. Editing keeps the UUID and invalidates stale session resumes. Duplicate uses a new handle and starts with memory off. Retire hides the agent and reserves the original name so history and grants cannot transfer. Reassign affected saved workflows before reuse. Back up first.

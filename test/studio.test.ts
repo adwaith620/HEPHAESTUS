@@ -136,3 +136,38 @@ test('Studio can stop its own chat and releases the session on shutdown', async 
     assert.equal(actions.state().active.length, 0)
   }
 })
+
+test('edit preserves identity, scopes access and invalidates stale writes and resumes',async t=>{
+  const runtime=setup(t,{...mock,async execute(){return {sessionId:'sample',output:'ok',reported:null}}})
+  const {actions,store}=runtime
+  const a=await actions.register(config)
+  await runtime.chat({name:a.name,prompt:'task'},()=>{},new AbortController().signal)
+  const task=store.tasks()[0]!
+  const edit={id:a.id,revision:0,config:{...config,displayName:'My agent',memory:'off',here:true,defaultRole:'advisor'}}
+  const changed=await actions.edit(edit)
+  assert.equal(changed.id,a.id)
+  assert.equal(changed.revision,1)
+  assert.throws(()=>store.enqueue(changed,task.id),/SESSION_UNAVAILABLE/)
+  await assert.rejects(actions.edit(edit),/INVALID_CONFIG/)
+  await assert.rejects(actions.edit({...edit,revision:1,config:{...config,instructions:'npm_'+'x'.repeat(26)}}),/PERMISSION_DENIED/)
+  const copy=await actions.register({...edit.config,name:'Copy'})
+  assert.notEqual(copy.id,a.id)
+  actions.retire({name:a.name,id:a.id,revision:1,confirm:true})
+  assert.throws(()=>store.agent(a.name),/UNKNOWN_AGENT/)
+  assert.equal(store.task(task.id).agentId,a.id)
+  assert.deepEqual(store.agents(),[copy])
+  await assert.rejects(actions.register(config),/DUPLICATE_NAME/)
+})
+
+test('connection probes require confirmation, use no real agent and leave no task or model text', async t => {
+  const {actions,store} = setup(t)
+  const data = {adapter:'mock',provider:'offline',model:'mock-v1'}
+  await assert.rejects(actions.probe(data))
+  await assert.rejects(actions.probe({...data,confirm:true,prompt:'external'}))
+  await assert.rejects(actions.probe({...data,confirm:true,provider:'unknown'}), /UNSUPPORTED_PROVIDER/)
+  const result = await actions.probe({...data,confirm:true})
+  assert.equal(result.offline,true)
+  assert.deepEqual(store.agents(),[])
+  assert.deepEqual(store.tasks(),[])
+  assert.deepEqual(actions.state().active,[])
+})

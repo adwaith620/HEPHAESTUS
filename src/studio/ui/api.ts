@@ -12,6 +12,12 @@ if (location.hash) {
 export function message(error: unknown) {
   const code = error instanceof Error ? error.message : ''
   const explanations: Record<string, string> = {
+    PENDING_REVIEW: 'Execution held for provider policy review. Check the catalogue.',
+    PROHIBITED: 'This mechanism is prohibited.',
+    POLICY_CHANGED: 'Provider review expired or changed.',
+    PERMIT_REQUIRED: 'Review the policy and set the exact launcher permit before connecting.',
+    RESOURCE_LIMIT: 'A configured resource limit was reached.',
+    INTEGRITY_FAILED: 'Executable digest or peer identity mismatch.',
     SESSION_BUSY: 'A session is busy. Wait for it to finish or stop it in Runs.',
     SESSION_UNAVAILABLE: 'This agent cannot resume that session. Start a new conversation.',
     INVALID_FLOW: 'Check step assignments, dependencies and independent reviewer roles.',

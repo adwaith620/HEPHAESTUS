@@ -134,13 +134,26 @@ export class Store {
     return valid
   }
 
+  revise(agent: Agent, revision: number) {
+    return this.#transaction(() => {
+      const current = this.agent(agent.name)
+      if (current.id !== agent.id || current.adapter !== agent.adapter || current.provider !== agent.provider ||
+          current.name !== agent.name || (current.revision ?? 0) !== revision) throw new Fault('INVALID_CONFIG')
+      if (this.#db.prepare("SELECT 1 FROM tasks WHERE agent=? AND json_extract(data,'$.state') IN ('queued','running')").get(agent.id) ||
+          this.#db.prepare("SELECT 1 FROM workflows WHERE json_extract(data,'$.state')='running'").get()) throw new Fault('SESSION_BUSY')
+      const next = agentSchema.parse({ ...agent, revision: revision+1 })
+      this.#db.prepare('UPDATE agents SET data=? WHERE id=?').run(JSON.stringify(next),agent.id)
+      return next
+    })
+  }
+
   agents(): Agent[] {
-    return this.#db.prepare('SELECT data FROM agents ORDER BY name').all()
+    return this.#db.prepare("SELECT data FROM agents WHERE json_extract(data,'$.retired') IS NOT 1 ORDER BY name").all()
       .map(row => agentSchema.parse(JSON.parse(String(row.data))))
   }
 
   agent(name: string): Agent {
-    const row = this.#db.prepare('SELECT data FROM agents WHERE name=?').get(name)
+    const row = this.#db.prepare("SELECT data FROM agents WHERE name=? AND json_extract(data,'$.retired') IS NOT 1").get(name)
     if (!row) throw new Fault('UNKNOWN_AGENT')
     return agentSchema.parse(JSON.parse(String(row.data)))
   }
@@ -149,17 +162,18 @@ export class Store {
     const workspace = createHash('sha256').update(realpathSync.native(context?.cwd ?? process.cwd())).digest('hex')
     const task = taskSchema.parse({
       ...(context && { workflowId: context.workflowId, step: context.step }),
-      id: randomUUID(), agentId: agent.id, workspace, resumedFrom, owner: process.pid, state: 'queued',
+      id: randomUUID(), agentId: agent.id, ...(agent.revision && {agentRevision:agent.revision}), workspace, resumedFrom, owner: process.pid, state: 'queued',
       requested: { model: agent.model, effort: agent.effort }, configured: null,
       reported: null, verified: null, error: null,
     })
     return this.#transaction(() => {
+      if (this.agent(agent.name).revision !== agent.revision) throw new Fault('INVALID_CONFIG')
       // Claim the session inside the same write transaction as the queued event.
       if (resumedFrom !== undefined) {
         const previous = this.task(resumedFrom)
         if (previous.workflowId !== context?.workflowId || previous.step !== context?.step ||
             previous.state !== 'succeeded' || previous.agentId !== agent.id ||
-            previous.workspace !== workspace || !previous.sessionId) throw new Fault('SESSION_UNAVAILABLE')
+            previous.agentRevision !== agent.revision || previous.workspace !== workspace || !previous.sessionId) throw new Fault('SESSION_UNAVAILABLE')
         const busy = this.#db.prepare(`
           SELECT 1 FROM tasks WHERE agent=? AND json_extract(data,'$.sessionId')=?
           AND json_extract(data,'$.state') IN ('queued','running') LIMIT 1

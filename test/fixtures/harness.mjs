@@ -31,7 +31,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (scenario === 'bad-json') { console.log('PRIVATE invalid'); break }
   if (method === 'initialize') {
     if (scenario === 'quota') send({ id, error: { code: 429, message: 'quota PRIVATE' } })
-    else reply({ protocolVersion: 1, agentCapabilities: { loadSession: true } })
+    else reply({ protocolVersion: scenario === 'protocol' ? 99 : 1,
+      agentInfo: { name: scenario === 'impostor' ? 'other' : 'peer', version: '1.0.0' }, agentCapabilities: { loadSession: true, sessionCapabilities: {close:{}} } })
   } else if (method === 'model/list') {
     reply({ data: [{ model: params.cursor ? 'demo' : 'other',
       supportedReasoningEfforts: [{ reasoningEffort: 'low' }] }], nextCursor: params.cursor ? null : 'more' })
@@ -53,8 +54,16 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (scenario !== 'cancel') notice('turn/completed', {
       threadId: sessionId, turn: { ...turn, status: scenario === 'failed' ? 'failed' : 'completed' },
     })
+  } else if (method === 'session/close') {
+    reply({})
   } else if (method === 'session/new' || method === 'session/load') {
     if (method === 'session/load') update('history')
+    if (params.mcpServers?.length) {
+      const [tool] = params.mcpServers
+      if (tool.name !== 'hephaestus-text' || tool.command !== process.execPath || tool.env.length ||
+          tool.args.length !== 1 || !tool.args[0].endsWith('text-mcp.ts')) process.exit(9)
+      appendFileSync(log,'text-mcp\n')
+    }
     reply({ sessionId, configOptions: options() })
   } else if (method === 'session/set_config_option') {
     if (params.configId === 'mode' && scenario === 'plan') {
@@ -75,6 +84,18 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (scenario === 'escalate') notice('session/update', {
       sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: 'auto' },
     })
+    if (scenario === 'tool') notice('session/update',{sessionId,update:{
+      sessionUpdate:'tool_call',toolCallId:'one',title:'PRIVATE',status:'pending'}})
+    if (scenario === 'consult') {
+      const question = params.prompt[0].text
+      const resumed = question.includes('Continue your original task')
+      if (resumed ? !question.includes('use cobalt') || question.includes('quartz reference')
+                  : !question.includes('quartz reference') || !question.includes('check hue')) process.exit(10)
+      update(JSON.stringify(resumed ? {type:'report',output:'cobalt'} :
+        {type:'consult',question:'which hue',findings:'blue',attempted:'read reference'}))
+      reply({stopReason:'end_turn'})
+      continue
+    }
     update('unrelated', 'someone-else')
     update('hello')
     if (scenario !== 'cancel') reply({ stopReason: scenario === 'failed' ? 'max_tokens' : 'end_turn' })

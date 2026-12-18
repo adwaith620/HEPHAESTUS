@@ -8,10 +8,9 @@ import { chromium, type Page } from 'playwright-core'
 import { Store } from '../src/store.ts'
 import { mock } from '../src/mock.ts'
 import { codex } from '../src/native/codex.ts'
-import { antigravity } from '../src/native/antigravity.ts'
 import { serveStudio } from '../src/studio/server.ts'
 
-const live = process.env.HEPHAESTUS_LIVE === 'studio'
+const live = process.env.HEPHAESTUS_LIVE === 'studio-codex'
 const code = randomBytes(6).toString('hex')
 
 async function register(page: Page, name: string, adapter: string) {
@@ -47,7 +46,7 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
     for (const dir of [work, vault]) rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   })
   const browser = await chromium.launch({ channel: process.env.STUDIO_BROWSER ?? 'msedge', headless: true })
-  const studio = await serveStudio(store, live ? [codex(), antigravity()] : [mock], join(vault, 'StudioVault'))
+  const studio = await serveStudio(store, live ? [codex()] : [mock], join(vault, 'StudioVault'))
   try {
     const page = await browser.newPage({ viewport: { width: 1320, height: 850 } })
     const errors: string[] = []
@@ -60,8 +59,39 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
     assert.ok(!page.url().includes('#'))
     assert.equal(await page.locator('.node').count(), 4)
     await nav('Agents')
+    if (!live) {
+      await button('Catalogue').click()
+      const find = page.getByRole('searchbox')
+      await find.fill('no-such-integration')
+      await page.getByText('No matching integrations.').waitFor()
+      await find.fill('FreeLLMAPI')
+      assert.ok(await button('Disabled').first().isDisabled())
+      await find.fill('')
+      await page.getByLabel('Category',{exact:true}).selectOption('Offline')
+      await button('Connect').click()
+      await page.locator('dialog').getByText(/verified permitted/).waitFor()
+      await button('Close').click()
+      t.diagnostic('Catalogue search, policy, empty state, category filter and connection wizard checked')
+    }
     await register(page, 'Atlas', live ? 'codex' : 'mock')
-    await register(page, 'Forge', live ? 'antigravity' : 'mock')
+    await register(page, 'Forge', live ? 'codex' : 'mock')
+    if (!live) {
+      await button('Edit').first().click()
+      await button('Discover models').click()
+      await page.locator('summary').filter({hasText:'Identity, role and access'}).click()
+      await page.getByLabel('Display name').fill('Atlas Prime')
+      await button('Save changes').click()
+      await page.getByRole('heading',{name:'Atlas Prime'}).waitFor()
+      await button('Duplicate').first().click()
+      await page.getByLabel('Agent name').fill('Spare')
+      await button('Discover models').click()
+      await button('Register agent').click()
+      const spare = page.locator('article').filter({has:page.getByRole('heading',{name:'Spare'})})
+      page.once('dialog', d=>void d.accept())
+      await spare.getByRole('button',{name:'Retire'}).click()
+      await spare.waitFor({state:'detached'})
+      t.diagnostic('Agent edit, duplicate and retirement checked')
+    }
     await page.getByLabel('Main agent', { exact: true }).selectOption('Atlas')
     await button('Save team settings').click()
     await page.locator('.cards .draft').waitFor()

@@ -1,3 +1,5 @@
+import { cached, refreshRegistry } from './registry.ts'
+import { routes, policyFor, decision } from './policy.ts'
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { stateHome, doctor, backup, restore } from './maintenance.ts'
 import { isAbsolute, join } from 'node:path'
@@ -7,7 +9,10 @@ import { codex } from './native/codex.ts'
 import { antigravity } from './native/antigravity.ts'
 import { claude } from './native/claude.ts'
 import { hermes } from './native/hermes.ts'
+import { nativeProfile } from './native/catalogue.ts'
+import { communityAdapter } from './sdk.ts'
 import { genericAcp } from './native/generic.ts'
+import { managed } from './providers/managed.ts'
 import { compatible } from './providers/openai-compatible.ts'
 import { mock } from './mock.ts'
 import { command as brainCommand, openVault, permitted } from './brain/commands.ts'
@@ -16,6 +21,8 @@ import { flowCommand } from './flow/commands.ts'
 import { Store } from './store.ts'
 
 const help = `Hephaestus · multi-agent workflows
+  registry [refresh]                  Inspect cached ACP metadata or refresh it
+  policies                            Inspect reviewed paths and current gates
   doctor                              Inspect local prerequisites and state
   backup <new-directory>              Snapshot offline state and approved memory
   restore <backup> <new-home>         Verify and restore into a fresh directory
@@ -64,6 +71,9 @@ function config(path: string): unknown {
 
 async function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === 'help') return console.log(help)
+  if (command === 'policies' && !args.length) return console.log(JSON.stringify(routes.map(r => ({
+    ...r, classification: decision(r,r.auth,'single'), enabled: policyFor(r.adapter,r.provider).rule === r && policyFor(r.adapter,r.provider).enabled,
+  })), null, 2))
   if (command === 'doctor' && !args.length) return console.log(JSON.stringify(doctor(), null, 2))
   if (command === 'backup' || command === 'restore') {
     if (args.length !== (command === 'backup' ? 1 : 2)) throw new Fault('USAGE')
@@ -73,7 +83,20 @@ async function main([command, ...args]: string[]) {
       return console.log(JSON.stringify(result))
     } catch (e) { throw new Fault(safeCode(e, 'BACKUP_INVALID')) }
   }
-  const adapters = [mock, codex(), antigravity(), claude(), hermes(), genericAcp(), compatible()]
+  if (command === 'registry') {
+    if (args.length > 1 || (args.length && args[0] !== 'refresh')) throw new Fault('USAGE')
+    const store = openStore()
+    try { console.log(JSON.stringify(args.length ? await refreshRegistry(store) : cached(store), null, 2)) }
+    finally { store.close() }
+    return
+  }
+  function external() {
+    const raw = process.env.HEPHAESTUS_COMMUNITY
+    if (!raw) return genericAcp()
+    try { return communityAdapter(JSON.parse(raw)) }
+    catch (error) { throw error instanceof Fault ? error : new Fault('INVALID_CONFIG') }
+  }
+  const adapters = [mock, codex(), antigravity(), claude(), hermes(), external(), nativeProfile('kiro'), nativeProfile('copilot'), nativeProfile('opencode'), compatible(), managed()]
   if (command === 'studio') {
     if (args.length > 1) throw new Fault('USAGE')
     if (args[0]) process.chdir(args[0])

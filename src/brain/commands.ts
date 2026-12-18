@@ -1,3 +1,5 @@
+import { workspace } from '../flow/model.ts'
+import { authorizeAgent } from '../policy.ts'
 import { randomBytes } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
 import { Fault, type Agent } from '../contract.ts'
@@ -34,7 +36,8 @@ async function confirm(preview: Preview) {
 
 export function permitted(store: Store) {
   const names = new Set((process.env.HEPHAESTUS_READERS ?? '').split(',').map(s => s.trim().toLowerCase()))
-  return store.agents().filter(agent => names.has(agent.name.toLowerCase())).map(agent => agent.id)
+  return store.agents().filter(agent => agent.memory !== 'off' && (!agent.here || agent.bound === workspace()) &&
+    names.has(agent.name.toLowerCase())).map(agent => agent.id)
 }
 
 export function openVault() {
@@ -59,6 +62,7 @@ export async function command(store: Store, args: string[]) {
     let result: unknown
     if (verb === 'search' || verb === 'read' || verb === 'mcp') {
       const agent: Agent = store.agent(id)
+      authorizeAgent(agent, 'single')
       const allowed = permitted(store)
       if (!allowed.includes(agent.id)) throw new Fault('PERMISSION_DENIED')
       const reader = vault.reader(allowed)

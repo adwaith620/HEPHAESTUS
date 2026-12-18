@@ -40,7 +40,7 @@ export async function runStep(store: Store, core: Core, run: Workflow, step: Ste
     const { task: t, output } = response
     const blocked = output !== null && confidential(output)
     row.turns.push({
-      taskId: t.id, agentId: agent.id, name: agent.name, role, sessionId: t.sessionId ?? null,
+      adapter: agent.adapter, provider: agent.provider, taskId: t.id, agentId: agent.id, name: agent.name, role, sessionId: t.sessionId ?? null,
       state: t.state === 'succeeded' || t.state === 'cancelled' ? t.state : 'failed',
       error: blocked ? 'PERMISSION_DENIED' : t.error, at: now(), output: blocked ? null : output,
     })

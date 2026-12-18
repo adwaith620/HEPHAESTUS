@@ -33,13 +33,17 @@ export function Chat({
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const sessions = useRef(new Map<string, string>())
-  const agent = target.name || state.team.main || state.agents[0]?.name
+  const sessionKey = (name: string) => {
+    const item = state.agents.find(a => a.name === name)
+    return item?.id + '-' + item?.revision
+  }
+  const agent = target.name ? state.agents.find(a => a.name === target.name)?.name : state.team.main || state.agents[0]?.name
   const history = turns.filter((t) => !target.name || target.name === t.name)
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'nearest' })
   }, [turns, target])
   useEffect(() => {
-    if (target.resume) sessions.current.set(target.name, target.resume)
+    if (target.resume) sessions.current.set(sessionKey(target.name), target.resume)
   }, [target])
   function select(name: string) {
     route({ name })
@@ -61,7 +65,7 @@ export function Chat({
       notify('Add a message after the mention.')
       return
     }
-    const resume = sessions.current.get(name)
+    const resume = sessions.current.get(sessionKey(name))
     if (target.name && target.name !== name) select(name)
     list(false)
     write('')
@@ -79,7 +83,7 @@ export function Chat({
         else if ('text' in packet) update({ output: item.output + packet.text, state: 'running' })
         else {
           const { output, task } = packet.result
-          if (task.state === 'succeeded' && task.hasSession) sessions.current.set(name, task.id)
+          if (task.state === 'succeeded' && task.hasSession) sessions.current.set(sessionKey(name), task.id)
           update({
             state: task.state,
             output: output ?? '',
@@ -121,7 +125,7 @@ export function Chat({
             className="push outline"
             disabled={busy || !agent}
             onClick={() => {
-              if (target.name) sessions.current.delete(target.name)
+              if (target.name) sessions.current.delete(sessionKey(target.name))
               else sessions.current.clear()
               set(turns.filter((t) => target.name && t.name !== target.name))
               select(target.name)
@@ -204,7 +208,7 @@ export function Chat({
               <AtSign />
             </button>
             <small>
-              {agent && sessions.current.has(agent) ? 'Continuing native session' : 'New turn'} · Providers may retain
+              {agent && sessions.current.has(sessionKey(agent)) ? 'Continuing session' : 'New turn'} · Providers may retain
               chat history
             </small>
             {busy ? (

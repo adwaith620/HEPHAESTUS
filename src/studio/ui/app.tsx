@@ -120,6 +120,7 @@ function Runs({ state, notify, refresh, resume }: Props & { resume: (target: Des
       {picked && (
         <Modal title={'Task · ' + who(state, picked.agentId)} close={() => inspect('')}>
           <p>{task}</p>
+            <p>{picked.usage ? picked.usage.input+' input · '+picked.usage.output+' output tokens' : 'Usage unknown'}</p>
           {events.map((e) => (
             <div key={e.seq} className="event">
               {when(e.at)} <Status value={e.state} /> {e.error}
@@ -136,7 +137,8 @@ function Runs({ state, notify, refresh, resume }: Props & { resume: (target: Des
               Cancel task
             </button>
           )}
-          {picked.hasSession && !picked.workflowId && picked.state === 'succeeded' && (
+          {picked.hasSession && !picked.workflowId && picked.state === 'succeeded' &&
+              state.agents.some(a => a.id === picked.agentId && a.revision === picked.agentRevision) && (
             <button className="primary" onClick={() => resume({ name: who(state, picked.agentId), resume: task })}>
               Resume in chat
             </button>
@@ -213,7 +215,7 @@ function System({ state, notify, permissions }: Props & { permissions: boolean }
               Node {state.version} · {state.tasks.length} recorded tasks
             </p>
             <p>Loaded adapters · {state.adapters.join(', ')}</p>
-            <p>Connection and quota depend on the native profile. Token and cost totals are unavailable.</p>
+            <p>Connection and quota depend on the native profile. Reported token counts appear in Runs when available.</p>
             {state.agents.map((a) => (
               <p key={a.id}>
                 {a.name} · {a.provider} · {state.tasks.filter((t) => t.agentId === a.id).length} tasks

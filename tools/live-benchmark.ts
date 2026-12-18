@@ -1,3 +1,4 @@
+import { authorize } from '../src/policy.ts'
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -43,6 +44,7 @@ try {
           if (chunk && !startText) startText = performance.now()
           text += chunk
         }
+        authorize(adapter.key, provider, 'single', model)
         const result: Response | Awaited<ReturnType<Core['run']>> = path === 'direct'
           ? await adapter.execute({ taskId: randomUUID(), agent, configured: { model, effort }, signal, prompt, onDelta })
           : await core.run(agent.name, prompt, signal, { onDelta })

@@ -468,6 +468,26 @@ dialog header {
     stroke-dashoffset: -20;
   }
 }
+
+.catalog-switch { margin: 18px 0; flex-wrap: wrap; }
+.catalog-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.catalog-tools { display: grid; grid-template-columns: 2fr 1fr auto; gap: 14px; align-items: end; margin: 24px 0 12px; }
+.catalog-tools label { min-width: 0; }
+.catalog-tools label svg { vertical-align: middle; }
+.integrations .card { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.integrations .card .policy { flex: 1; }
+.policy { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.policy strong { font-weight: 600; text-transform: capitalize; }
+.policy summary, .modal-content summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
+.policy a, .integrations a { color: #975020; text-underline-offset: 3px; }
+.policy .hold { color: #91471a; }
+.modal-content .policy { background: var(--wash); padding: 15px; border-radius: 10px; }
+.agent-controls { gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+@media(max-width:720px) {
+  .catalog-tools { grid-template-columns: 1fr; }
+  .catalog-tools button { justify-content: center; }
+  .integrations .card .row { flex-wrap: wrap; }
+}
 .add-step,
 .zoom,
 .hint {

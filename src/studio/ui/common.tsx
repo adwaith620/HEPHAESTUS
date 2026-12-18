@@ -93,4 +93,4 @@ export const when = (time: string) =>
     minute: '2-digit',
     second: '2-digit',
   })
-export const who = (state: State, id: string) => state.agents.find((a) => a.id === id)?.name ?? 'Engine'
+export const who = (state: State, id: string) => state.agents.find((a) => a.id === id)?.name ?? (id === 'engine' ? 'Engine' : 'Inactive · ' + id.slice(0, 8))

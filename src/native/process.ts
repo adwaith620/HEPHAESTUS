@@ -1,13 +1,13 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawnSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { accessSync, constants, lstatSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Fault } from '../contract.ts'
 
-export type Launch = { file: string, args: string[], env?: Record<string, string>, startupMs?: number }
+export type Launch = { identity?: string, file: string, args: string[], env?: Record<string, string>, startupMs?: number }
 
-export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes' | 'git'): string {
+export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes' | 'git' | 'kiro-cli' | 'copilot' | 'opencode'): string {
   const override = process.env['HEPHAESTUS_' + name.toUpperCase()]
   const filename = process.platform === 'win32' ? name + '.exe' : name
   const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)
@@ -26,10 +26,11 @@ export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes' | 'git
   throw new Fault('NATIVE_MISSING')
 }
 
-function environment() {
+function environment(launch: Launch) {
   // Session credentials stay in the native harness. Do not forward unrelated API keys.
   const allowed = /^(path|pathext|home|userprofile|username|user|systemroot|windir|comspec|appdata|localappdata|programfiles(?:\(x86\))?|programdata|temp|tmp|tmpdir|lang|lc_all|shell|xdg_(config|cache|data|runtime)_home|xdg_runtime_dir|codex_home|https?_proxy|no_proxy|ssl_cert_file)$/i
-  return Object.fromEntries(Object.entries(process.env).filter(([name]) => allowed.test(name)))
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+    allowed.test(name) && !(launch.identity && /^(codex_home|https?_proxy|no_proxy|ssl_cert_file)$/i.test(name))))
 }
 
 export function nativeError(error: unknown) {
@@ -50,11 +51,21 @@ export interface NativeProcess {
 }
 
 // One process per operation. The deadline covers negotiation only, never generation.
+let active = 0
 export async function withNative<T>(launch: Launch, signal: AbortSignal,
+  run: (context: NativeProcess) => Promise<T>, cwd?: string) {
+  if (active >= 8) throw new Fault('RESOURCE_LIMIT')
+  if (cwd && (!isAbsolute(cwd) || !lstatSync(cwd).isDirectory())) throw new Fault('UNSAFE_PATH')
+  active++
+  try { return await operate(launch,signal,run,cwd) }
+  finally { active-- }
+}
+
+async function operate<T>(launch: Launch, signal: AbortSignal,
   run: (context: NativeProcess) => Promise<T>, cwd?: string): Promise<T> {
   signal.throwIfAborted()
   const child = spawn(launch.file, launch.args, {
-    cwd, shell: false, windowsHide: true, env: { ...environment(), ...launch.env }, stdio: 'pipe',
+    cwd, detached: process.platform !== 'win32', shell: false, windowsHide: true, env: { ...environment(launch), ...launch.env }, stdio: 'pipe',
   })
   const closed = new Promise<void>(resolve => child.once('close', () => resolve()))
   const failure = Promise.withResolvers<never>()
@@ -63,6 +74,13 @@ export async function withNative<T>(launch: Launch, signal: AbortSignal,
   child.on('error', () => fail(new Fault('NATIVE_MISSING')))
   child.stdin.on('error', () => fail(new Fault('NATIVE_EXITED')))
   child.stdout.on('error', () => fail(new Fault('NATIVE_EXITED')))
+  let received = 0
+  child.stdout.on('data', (chunk: Buffer) => {
+    if ((received += chunk.length) > 64 * 1024 * 1024) {
+      fail(new Fault('RESOURCE_LIMIT'))
+      child.stdout.destroy()
+    }
+  })
   child.stdout.once('end', () => fail(new Fault('NATIVE_EXITED')))
   child.once('close', () => fail(new Fault('NATIVE_EXITED')))
   const startup = setTimeout(() => fail(new Fault('STARTUP_TIMEOUT')), launch.startupMs ?? 45000)
@@ -89,6 +107,12 @@ export async function withNative<T>(launch: Launch, signal: AbortSignal,
     const wait = () => Promise.race([closed, delay(1500, undefined, { ref: false })])
     await wait()
     if (child.exitCode === null && child.signalCode === null && child.pid) {
+      if (process.platform === 'win32' && process.env.SystemRoot) {
+        spawnSync(join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'],
+          { windowsHide: true, timeout: 2500, stdio: 'ignore' })
+      } else if (process.platform !== 'win32') {
+        try { process.kill(-child.pid, 'SIGKILL') } catch { /* Already exited. */ }
+      }
       child.kill('SIGKILL')
       await wait()
     }

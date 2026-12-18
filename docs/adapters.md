@@ -1,5 +1,7 @@
 # Writing an adapter
 
+Start with [SDK v1](sdk.md). Add an application-reviewed manifest and pass the contract suite before exposing a new path. The application owns policy and validates it at discovery and dispatch.
+
 Use [Adapter](../src/contract.ts) and the [offline example](../src/mock.ts). This is an in-process TypeScript interface. It is still evolving. Protocol-specific framing, SDKs, authentication and process management belong behind this interface.
 
 1. Choose a unique adapter key. Implement `discover(provider, signal, model?)` with concrete model IDs and exact accepted effort tokens per model. Report cancellation, streaming and session support truthfully. Query the selected model before interpreting an empty effort list. Some harnesses only expose effort for the active model. Reject unsupported providers. Do not invent a menu when discovery fails.

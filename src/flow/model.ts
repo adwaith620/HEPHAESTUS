@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { z } from 'zod'
-import { errors, Fault, sessionId } from '../contract.ts'
+import { errors, Fault, roles, sessionId } from '../contract.ts'
 
 export const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const workspace = () => hash(realpathSync.native(process.cwd()))
 const key = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/)
 const text = z.string().trim().min(1)
 const sha = z.string().regex(/^[a-f0-9]{64}$/)
-const role = z.enum(['main', 'orchestrator', 'worker', 'developer', 'researcher', 'planner',
-  'reviewer', 'auditor', 'tester', 'specialist', 'advisor'])
+const role = z.enum(roles)
 const step = z.strictObject({
   id: key, agent: key, role: role.default('worker'), instruction: text,
   needs: z.array(key).max(16).default([]),
@@ -98,7 +97,7 @@ const edge = z.strictObject({
   status: z.literal('routed'), payload,
 })
 const turn = z.strictObject({
-  taskId: z.uuid(), agentId: z.uuid(), name: key, role, sessionId: sessionId.nullable(),
+  adapter: key.optional(), provider: key.optional(), taskId: z.uuid(), agentId: z.uuid(), name: key, role, sessionId: sessionId.nullable(),
   state: z.enum(['succeeded', 'failed', 'cancelled']), error: errors.nullable(),
   output: z.string().nullable(), at: z.iso.datetime(),
 })

@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Fault, identifier, sessionId, type Adapter, type Execution, type Response } from '../contract.ts'
 import { effortMap, endpoint, listModels, pinned } from '../providers/openai-compatible.ts'
+import { protectReply } from '../privacy.ts'
 import { nativeError, resolveNative, withNative, type Launch } from './process.ts'
 
 const message = z.object({ model: z.string().optional() })
@@ -36,6 +37,7 @@ function settings(provider: string) {
 function turn(launch: Launch, run: Execution) {
   const { model, effort } = run.configured
   const { env, gateway } = settings(run.agent.provider)
+  const guard = protectReply(env.ANTHROPIC_API_KEY ?? env.ANTHROPIC_AUTH_TOKEN, run.onDelta)
   if (gateway && !pinned(model)) throw new Fault('UNSUPPORTED_MODEL')
   const args = [...launch.args, '--print', '--verbose', '--output-format', 'stream-json',
     '--include-partial-messages', '--permission-mode', 'dontAsk', '--tools', 'Read,Glob,Grep',
@@ -68,14 +70,16 @@ function turn(launch: Launch, run: Execution) {
           const delta = data.event?.delta
           if (delta?.type === 'text_delta' && delta.text) {
             streamed = true
-            run.onDelta?.(delta.text)
+            guard.write(delta.text)
           }
         } else if (data.type === 'result') {
           if (data.permission_denials?.length) throw new Fault('PERMISSION_DENIED')
           if (data.is_error || data.subtype !== 'success') throw nativeError(data.result ?? 'failed')
           if (!initialized || !data.result || !reported) throw new Fault('INCOMPLETE_TURN')
           const id = sessionId.parse(data.session_id)
-          if (!streamed) run.onDelta?.(data.result)
+          guard.check([data.result,id])
+          if (!streamed) guard.write(data.result)
+          guard.finish()
           const selection = { model: reported, ...(reportedEffort && { effort: reportedEffort }) }
           done.resolve({ output: data.result, reported: selection, sessionId: id })
         }

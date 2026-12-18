@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path'
+import { verifyBinary } from './identity.ts'
 import { z } from 'zod'
 import { Fault } from '../contract.ts'
 import { acpAdapter } from './acp.ts'
@@ -12,12 +12,11 @@ export function localCommand(provider: string): Launch {
   if (!raw) throw new Fault('PROVIDER_UNCONFIGURED')
   try {
     const [file, ...args] = z.tuple([z.string().min(1)], z.string()).parse(JSON.parse(raw))
-    if (!isAbsolute(file) || (process.platform === 'win32' && !/\.exe$/i.test(file)) ||
-        args.some(a => /^(--dangerously-|--accept-hooks|--yolo|--skip-permissions|--auto-approve)/i.test(a))) {
-      throw new Fault('INVALID_CONFIG')
-    }
-    return { file, args }
-  } catch { throw new Fault('INVALID_CONFIG') }
+    if (provider !== 'custom' || args.length > 1 || (args.length && args[0] !== 'acp')) throw new Fault('INVALID_CONFIG')
+    const identity = z.string().regex(/^heph-[a-z0-9-]{1,48}$/).parse(process.env.HEPHAESTUS_ACP_CUSTOM_ID)
+    if (/freebuff/i.test(identity)) throw new Fault('INVALID_CONFIG')
+    return { file: verifyBinary(file, process.env.HEPHAESTUS_ACP_CUSTOM_SHA256 ?? '', [identity]), args, identity }
+  } catch (error) { throw error instanceof Fault ? error : new Fault('INVALID_CONFIG') }
 }
 
 export function genericAcp() {

@@ -1,3 +1,6 @@
+import { protectReply } from '../privacy.ts'
+import { bounded } from '../registry.ts'
+import { routedModel } from './endpoints.ts'
 import { z } from 'zod'
 import { Fault, identifier, type Adapter, type Capabilities, type Execution } from '../contract.ts'
 
@@ -33,7 +36,9 @@ function profile(provider: string): Endpoint {
   }
 }
 
-async function request(config: Endpoint, path: string, signal: AbortSignal, payload?: object) {
+export async function request(config: Endpoint, path: string, signal: AbortSignal, payload?: object) {
+  if (config.key && (config.key.length > 4096 || /\s/.test(config.key))) throw new Fault('INVALID_CONFIG')
+  if (payload && Buffer.byteLength(JSON.stringify(payload)) > 32 * 1024 * 1024) throw new Fault('RESOURCE_LIMIT')
   let result: Response
   try {
     result = await fetch(config.url + path, {
@@ -44,7 +49,7 @@ async function request(config: Endpoint, path: string, signal: AbortSignal, payl
       },
       ...(payload && { body: JSON.stringify(payload) }),
     })
-  } catch { throw new Fault('ENDPOINT_UNAVAILABLE') }
+  } catch { throw new Fault(signal.aborted ? 'DEADLINE' : 'ENDPOINT_UNAVAILABLE') }
   if (result.ok) return result
   await result.body?.cancel().catch(() => {})
   if (result.status === 401) throw new Fault('AUTH_REQUIRED')
@@ -65,14 +70,17 @@ export function pinned(id: string) {
 
 export async function listModels(config: Endpoint, signal: AbortSignal, free: boolean, selected?: string) {
   const res = await request(config, '/models', AbortSignal.any([signal, AbortSignal.timeout(20000)]))
-  const parsed = catalog.safeParse(await res.json().catch(() => null))
+  const parsed = catalog.safeParse(await bounded(res.body, 4 * 1024 * 1024).then(raw => {
+    try { return JSON.parse(raw) } catch { return null }
+  }))
   if (!parsed.success) throw new Fault('INVALID_CAPABILITIES')
+  protectReply(config.key).check(parsed.data)
   const models = new Map<string, string[]>()
   for (const entry of parsed.data.data) {
     if (free && selected === entry.id && entry.execution_status === 'exhausted') {
       throw new Fault('QUOTA_EXHAUSTED')
     }
-    if (!identifier.safeParse(entry.id).success || entry.available === false) continue
+    if ((!free && routedModel.test(entry.id)) || !identifier.safeParse(entry.id).success || entry.available === false) continue
     if (free && (!pinned(entry.id) || (entry.execution_status && entry.execution_status !== 'ready'))) continue
     models.set(entry.id, config.efforts?.get(entry.id) ?? [])
   }
@@ -89,10 +97,12 @@ const part = z.object({
 })
 
 // Parse SSE by event boundaries, including CRLF, fragmented UTF-8 and comments.
-async function* events(body: NonNullable<Response['body']>) {
+export async function* events(body: NonNullable<Response['body']>) {
   let pending = ''
   const decoder = new TextDecoder('utf-8', { fatal: true })
+  let total = 0
   for await (const bytes of body) {
+    if ((total += bytes.length) > 32 * 1024 * 1024) throw new Fault('RESOURCE_LIMIT')
     pending += decoder.decode(bytes, { stream: true })
     let split: RegExpExecArray | null
     while ((split = /\r?\n\r?\n/.exec(pending))) {
@@ -110,6 +120,7 @@ async function* events(body: NonNullable<Response['body']>) {
 async function complete(run: Execution) {
   if (run.resume) throw new Fault('SESSION_UNAVAILABLE')
   const config = profile(run.agent.provider)
+  const guard = protectReply(config.key, run.onDelta)
   const { model, effort } = run.configured
   if (run.agent.provider === 'freellm' && !pinned(model)) throw new Fault('UNSUPPORTED_MODEL')
   if (effort && !config.efforts?.get(model)?.includes(effort)) throw new Fault('UNSUPPORTED_EFFORT')
@@ -152,7 +163,7 @@ async function complete(run: Execution) {
     }
     // A pinned gateway can announce its model after the first text frame.
     if ((!requireModel || reported) && output.length > emitted) {
-      run.onDelta?.(output.slice(emitted))
+      guard.write(output.slice(emitted))
       emitted = output.length
     }
   }
@@ -162,13 +173,15 @@ async function complete(run: Execution) {
         if (data.trim() === '[DONE]') break
         accept(JSON.parse(data))
       }
-    } else accept(await res.json())
+    } else accept(JSON.parse(await bounded(res.body, 8 * 1024 * 1024)))
   } catch (error) {
     if (error instanceof Fault) throw error
     throw new Fault('INVALID_RESPONSE')
   }
   if (!finished || !output) throw new Fault('INCOMPLETE_TURN')
   if (requireModel && !reported) throw new Fault('INVALID_RESPONSE')
+  guard.check(output)
+  guard.finish()
   return { output, reported: reported ? { model: reported, ...(reportedEffort && { effort: reportedEffort }) } : null }
 }
 

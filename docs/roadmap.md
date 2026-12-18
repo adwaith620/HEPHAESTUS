@@ -9,7 +9,11 @@
 6. **Studio.** [Local Studio and live evidence](studio.md) cover the visual editor, reports, event history, chat, permission boundaries, workspace inspection and memory approvals. Continue to test browser protections and expose richer provider usage when the harness supplies it.
 7. **Release.** See [installation and release gates](release.md), [security and licensing review](audit.md), [performance evidence](performance.md) and [contributor instructions](../CONTRIBUTING.md). Public distribution requires a separate decision after verification and naming clearance.
 
-## First live milestone (after Phases 2–4)
+8. **Ecosystem.** [Progress and gates](PHASE_8_REPORT.md) cover route policy, ACP, native presets, managed inference, Studio and SDK. The OpenCode, custom API and llama.cpp workflow demonstrations passed on Windows. Recheck platform behavior and provider terms before promotion.
+
+## Historical first live milestone (after Phases 2–4)
+
+Current provider restrictions supersede this earlier target. See [eligible workflow combinations](flow.md#test-evidence).
 
 Register two named native agents, Codex and Antigravity. Check actual model options, retrieve a relevant approved note with each, delegate one bounded task and capture a worker question and advisor reply within the same worker session. Show persisted states, separate outputs and a consolidated report. Verify a workspace result with an external deterministic check. Exercise a denied memory write and a failed run. Require green offline tests and explicit consent for a minimal live demonstration. Mock output cannot satisfy this gate.
 

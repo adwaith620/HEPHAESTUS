@@ -3,15 +3,16 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fixtureAdapter } from './fixtures/peer.ts'
 import { Core } from '../src/core.ts'
 import { Store } from '../src/store.ts'
 import { codex } from '../src/native/codex.ts'
 import { antigravity } from '../src/native/antigravity.ts'
-import { genericAcp } from '../src/native/generic.ts'
+import { acpAdapter } from '../src/native/acp.ts'
 import { hermes } from '../src/native/hermes.ts'
 import { resolveNative } from '../src/native/process.ts'
 
-function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp', scenario: string) {
+function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp' | 'kiro' | 'copilot' | 'opencode', scenario: string) {
   const dir = mkdtempSync(join(tmpdir(), 'hephaestus-peer-'))
   const log = join(dir, 'methods')
   const store = new Store(':memory:')
@@ -21,19 +22,21 @@ function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp',
     store.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  const launch = { file: process.execPath, args: [resolve('test/fixtures/harness.mjs'), scenario, log] }
+  const launch = { identity: 'peer', file: process.execPath, args: [resolve('test/fixtures/harness.mjs'), scenario, log] }
   if (type === 'acp') {
     process.env.HEPHAESTUS_ACP_TEST_PEER = JSON.stringify([launch.file, ...launch.args])
     t.after(() => { delete process.env.HEPHAESTUS_ACP_TEST_PEER })
   }
-  const adapter = { codex: codex(launch), antigravity: antigravity(launch), hermes: hermes(launch), acp: genericAcp() }[type]
-  const core = new Core(store, [adapter])
-  const config = { adapter: type, name: 'Test', provider: { codex: 'openai', antigravity: 'google', hermes: 'configured', acp: 'test_peer' }[type],
+  const adapter = { codex: codex(launch), antigravity: antigravity(launch), hermes: hermes(launch), acp: acpAdapter('acp', () => launch),
+    kiro: acpAdapter('kiro', () => launch), copilot: acpAdapter('copilot', () => launch),
+    opencode: acpAdapter('opencode', () => launch) }[type]
+  const core = new Core(store, [fixtureAdapter(adapter, { codex: 'openai', antigravity: 'google', hermes: 'configured', acp: 'test_peer', kiro:'aws',copilot:'github',opencode:'ollama' }[type])])
+  const config = { adapter: 'mock', name: 'Test', provider: 'offline',
     model: 'demo', effort: 'low' }
   return { core, store, config, log: () => readFileSync(log, 'utf8') }
 }
 
-for (const type of ['codex', 'antigravity', 'hermes', 'acp'] as const) {
+for (const type of ['codex', 'antigravity', 'hermes', 'acp', 'kiro', 'copilot', 'opencode'] as const) {
   test(type + ' negotiates, filters unrelated updates and resumes a native session', async t => {
     const { core, store, config, log } = setup(t, type, 'good')
     const first = await core.register(config)
@@ -92,6 +95,37 @@ test('generic ACP switches build to advertised plan and rejects mid-turn escalat
     if (scenario === 'plan') assert.equal(run.output, 'hello')
     else assert.equal(run.task.error, 'PERMISSION_DENIED')
   }
+})
+
+test('custom ACP closes discovery sessions and attaches only the selected stateless MCP server', async t => {
+  const old = process.env
+  process.env = {...old, HEPHAESTUS_ACP_TEXT_TOOLS:'Test',HEPHAESTUS_ACP_CUSTOM_MODE:'plan'}
+  t.after(()=>{process.env=old})
+  const { core, config, log } = setup(t,'acp','plan')
+  await core.register(config)
+  assert.match(log(), /session\/close/)
+  assert.doesNotMatch(log(), /text-mcp/)
+  assert.equal((await core.run(config.name,'task')).task.state,'succeeded')
+  assert.match(log(), /text-mcp/)
+  process.env.HEPHAESTUS_ACP_CUSTOM_MODE='build'
+  assert.equal((await core.run(config.name,'task')).task.error,'PERMISSION_DENIED')
+})
+
+test('ACP rejects incorrect peer identity and incompatible protocol before a session', async t => {
+  for (const [scenario, code] of [['impostor', 'INTEGRITY_FAILED'], ['protocol', 'PROTOCOL_ERROR']] as const) {
+    const { core, config, log } = setup(t, 'kiro', scenario)
+    await assert.rejects(core.register(config), { message: code })
+    assert.doesNotMatch(log(), /session\/new/)
+  }
+})
+
+test('ACP tool event metadata omits arguments and titles',async t=>{
+  const {core,config}=setup(t,'acp','tool')
+  await core.register(config)
+  const events:unknown[]=[]
+  const result=await core.run(config.name,'task',undefined,{onEvent:event=>events.push(event)})
+  assert.equal(result.task.state,'succeeded')
+  assert.deepEqual(events,[{type:'tool_call',status:'pending'}])
 })
 
 test('Codex rejects a mid-turn reroute', async t => {

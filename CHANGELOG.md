@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · Phase 8
+
+- Require reviewed account and mode declarations for external discovery and execution. Suspend unresolved gateway profiles and Antigravity delegation. Read the [migration notes](docs/PHASE_8_REPORT.md) first.
+- Add the metadata-only ACP registry, pinned native presets, managed Chat Completions sessions, optional scoped tools and usage reporting.
+- Verify OpenCode ACP, a custom loopback API and a dedicated llama.cpp profile with a locally hosted Qwen model and live Codex consultation.
+- Add Studio catalogue search, confirmed connection testing and agent lifecycle management. Retain existing handles, histories and memory approvals.
+- Introduce the [v1 adapter SDK](docs/sdk.md) and deterministic contract suite. See the [evidence matrix](docs/matrix.md) before using an integration.
+
 ## 0.7.0-rc.2 · Stable release preparation
 
 * Withhold FreeLLMAPI text until the selected model is reported. Reject mismatches immediately.

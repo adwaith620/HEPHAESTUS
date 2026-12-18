@@ -75,7 +75,7 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
         req.headers['content-type'] !== 'application/json' ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return deny(403)
     const action = path.slice(5)
-    const limited = ['register', 'discover', 'git'].includes(action)
+    const limited = ['register', 'discover', 'git', 'edit', 'probe', 'refreshRegistry'].includes(action)
     if (limited && busy >= 3) return deny(429)
     if (limited) busy++
     try {

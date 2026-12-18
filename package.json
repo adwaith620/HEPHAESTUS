@@ -19,6 +19,7 @@
     "release:verify": "node tools/release.mjs --verify",
     "release:rehearse": "node tools/rehearse.mjs",
     "studio": "node src/cli.ts studio",
+    "test:contracts": "node --test test/sdk.test.ts test/native.test.ts test/policy.test.ts test/providers.test.ts test/managed.test.ts test/registry.test.ts",
     "test:studio": "node --test test/studio-browser.ts",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",

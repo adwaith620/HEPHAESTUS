@@ -1,0 +1,10 @@
+{
+  "name": "LocalWriter",
+  "adapter": "managed",
+  "provider": "ollama",
+  "model": "MODEL_ID",
+  "defaultRole": "worker",
+  "memory": "off",
+  "tools": "off",
+  "here": true
+}

@@ -1,10 +1,10 @@
 # Architecture and protocol boundaries
 
-Updated through Phase 6. The CLI and [Studio](studio.md) support [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
+Phase 8 adds a [policy engine](PROVIDER_COMPLIANCE.md), [integration catalogue](matrix.md) and [adapter SDK](sdk.md). The CLI and [Studio](studio.md) support [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
 CLI   or   Studio (authenticated loopback requests)
- | validated commands and abort signals
+ | validated commands, route policy and abort signals
  v
 Core  ---> Registry and task store (local SQLite)
  |         - agent identity and immutable execution snapshot
@@ -14,15 +14,15 @@ Core  ---> Scoped memory reader ---> approved Markdown and separate revision led
  |
 Adapter contract ----> mock
                  +---> Codex App Server or Claude Code stream-json
-                 +---> ACP (Antigravity, Hermes, named local executables)
-                 +---> OpenAI-compatible Chat Completions (including FreeLLMAPI)
+                 +---> ACP (native presets or explicitly pinned local binaries)
+                 +---> Chat Completions (stateless or managed with scoped tools)
 ```
 
-The engine decides what may run, what state it is in and what evidence was recorded. A future AI orchestrator can propose work subject to that engine's policy. A role confers no authority. The CLI supplies the adapter allowlist. Core never imports provider code or loads modules named by a configuration file.
+The engine decides what may run, what state it is in and what evidence was recorded. A future AI orchestrator can propose work subject to that engine's policy. A role confers no authority. The CLI supplies the adapter allowlist. Core binds reviewed manifests via the SDK. Configuration cannot import modules. The official ACP catalogue only supplies public discovery metadata. Missing policy, auth or mode declarations block external calls. The optional managed loop keeps transcripts in a bounded process cache. It does not impersonate native clients.
 
 ## Identity and negotiation
 
-A registration has a generated UUID, unique case-insensitive ASCII name, adapter key, provider key, exact model ID and optional effort. Registering the same adapter under different names creates distinct identities. A run binds to one identity. The registry keeps registrations immutable. Future revisions must snapshot instructions, role, sandbox and workspace, session, limits and memory grants per run.
+A registration has a generated UUID, unique case-insensitive ASCII name, adapter key, provider key, exact model ID and optional effort. Registering the same adapter under different names creates distinct identities. A run binds to one identity. Permanent handles and UUIDs remain stable. Edits increment a revision, invalidate resume and retry bindings and reject stale writes. Retirement preserves records. New Codex identities bind the declared billing method. A task records the selected model, effort, revision, workspace and optional usage. This is not a complete historical copy of instructions, grants or external configuration.
 
 [Adapter contract](adapters.md) describes discovery, cancellation and errors. Validate shape and negotiate exact membership on registration and again before dispatch. Keep these evidence levels separate.
 
@@ -31,7 +31,7 @@ A registration has a generated UUID, unique case-insensitive ASCII name, adapter
 | requested | Original explicit model and optional effort |
 | configured | Selection actually passed to the adapter, null before dispatch |
 | reported | Metadata returned by the adapter, null if absent |
-| verified | Reserved for independent evidence, always null through Phase 6 |
+| verified | Reserved for independent evidence, currently null |
 
 A conflicting report fails execution. A missing report remains unknown. Never infer an upstream model from an executable name, reassign an unavailable selection or impose a hidden generation budget.
 

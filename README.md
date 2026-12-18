@@ -4,7 +4,7 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**0.7.0-rc.2** is the development candidate for the first stable source release. See the [installation and recovery guide](docs/release.md), [security audit](docs/audit.md) and [benchmarks](docs/performance.md). The npm package remains private. Check [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for published builds.
+**Phase 8 is unreleased.** The last local candidate version remains 0.7.0-rc.2. [Read the audit and verification report](docs/PHASE_8_REPORT.md). See the [installation and recovery guide](docs/release.md), [security audit](docs/audit.md) and [benchmarks](docs/performance.md). The npm package remains private. Check [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for published builds.
 
 With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 
@@ -18,13 +18,15 @@ Open the private launch link printed in the terminal. Use **Agents → New agent
 
 ![Hephaestus Studio workflow designer](docs/studio.png)
 
-Run Claude Code through its native CLI, Hermes Agent through ACP, or another ACP agent through a named local profile. Connect an OpenAI-compatible endpoint such as FreeLLMAPI for text tasks. [Set up providers and see the live results](docs/providers.md).
+Open **Agents → Catalogue** or run `node src/cli.ts policies`. Review [provider restrictions](docs/PROVIDER_COMPLIANCE.md) and [current verification](docs/matrix.md) before enabling any external connection. Each permitted account and execution mode requires an explicit launcher declaration. FreeLLMAPI and unresolved gateway profiles, including configured Hermes, are suspended.
+
+Use the [native and API setup guide](docs/providers.md) for Claude Code, [pinned ACP clients and managed local inference](docs/ecosystem.md) or [build a reviewed adapter](docs/sdk.md). See [troubleshooting](docs/troubleshooting.md) for blocked settings and sessions.
 
 Assign an advisor, let a worker consult it mid-task and resume both native sessions. Run parallel steps, request a separate review and inspect the saved reports. [Run a workflow](docs/flow.md).
 
 Keep approved notes in a local Markdown vault, control which agents can read them and restore earlier revisions. [Set up shared memory](docs/brain.md).
 
-Run Codex through App Server or Antigravity through ACP. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below.
+Run Codex through App Server or use Antigravity through ACP for supervised individual tasks. Discover models, select reasoning effort, stream a response and resume the native session across restarts. [Set up native agents](docs/native.md) or start with the offline walkthrough below.
 
 ## Run locally
 

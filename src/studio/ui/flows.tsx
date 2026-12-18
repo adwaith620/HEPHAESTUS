@@ -24,19 +24,7 @@ import type { Spec, Step } from '../../flow/model.ts'
 import { Graph, title, type Layout } from './graph.tsx'
 
 type Draft = { name: string; spec: Spec; layout: Layout }
-const roles: Step['role'][] = [
-  'worker',
-  'main',
-  'planner',
-  'researcher',
-  'specialist',
-  'developer',
-  'reviewer',
-  'tester',
-  'advisor',
-  'auditor',
-  'orchestrator',
-]
+import { roles } from '../../contract.ts'
 function step(id: string, role: Step['role'], instruction: string, ...needs: string[]): Step {
   return { id, role, instruction, agent: '', needs }
 }
@@ -465,8 +453,9 @@ export function Workflows({
                   onChange={(agent) =>
                     edit({
                       agent,
+                      role: state.agents.find(a=>a.name===agent)?.defaultRole ?? picked.role,
                       advisor:
-                        picked.role === 'reviewer'
+                        (state.agents.find(a=>a.name===agent)?.defaultRole ?? picked.role) === 'reviewer'
                           ? undefined
                           : state.team.advisors.find((a) => a.worker === agent)?.advisor,
                       consultations: undefined,

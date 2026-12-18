@@ -7,14 +7,26 @@ export const selection = z.strictObject({
   model: identifier,
   effort: identifier.optional(),
 })
+export const roles = ['main','orchestrator','advisor','worker','developer','researcher','reviewer','auditor','planner','tester','specialist'] as const
 export const registration = z.strictObject({
   name: key,
   adapter: key,
   provider: key,
+  displayName: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}\p{Cf}]+$/u).optional(),
+  instructions: z.string().max(4096).optional(),
+  defaultRole: z.enum(roles).optional(),
+  memory: z.enum(['inherit','off']).optional(),
+  tools: z.enum(['profile','off']).optional(),
+  here: z.boolean().optional(),
   ...selection.shape,
 })
-export const agentSchema = registration.extend({ id: z.uuid() })
+export const agentSchema = registration.extend({ id: z.uuid(), auth: identifier.optional(), revision: z.int().positive().optional(),
+  bound: z.string().length(64).optional(), retired: z.boolean().optional() })
+export const toolEvent = z.strictObject({ type: z.enum(['tool_call','tool_call_update','permission_denied']),
+  status: z.enum(['pending','in_progress','completed','failed','denied']).optional() })
 export const capabilities = z.strictObject({
+  acp: z.strictObject({ name: identifier.optional(), protocol: z.number().int(),
+    authMethods: z.array(identifier), options: z.array(identifier), close: z.boolean().optional(), load: z.boolean(), resume: z.boolean() }).optional(),
   models: z.array(z.strictObject({
     id: identifier,
     efforts: z.array(identifier),
@@ -24,8 +36,10 @@ export const capabilities = z.strictObject({
   sessions: z.boolean(),
 })
 export const sessionId = z.string().regex(/^[a-zA-Z0-9_-]{1,180}$/)
+export const usage = z.strictObject({ input: z.int().nonnegative(), output: z.int().nonnegative() })
 export const response = z.strictObject({
   output: z.string(),
+  usage: usage.optional(),
   sessionId: sessionId.optional(),
   reported: selection.nullable(),
 })
@@ -42,6 +56,7 @@ export interface Adapter {
   // the prompt. Core only supplies Execution after validating its capabilities.
   executeConnected?(context: Connected): Promise<Response>
   execute(request: {
+    mode?: 'single' | 'workflow'
     taskId: string
     agent: Readonly<Agent>
     configured: Readonly<Selection>
@@ -49,16 +64,19 @@ export interface Adapter {
     signal: AbortSignal
     cwd?: string
     resume?: string
+    searchMemory?: (query: string) => unknown
+    onEvent?: (event: z.infer<typeof toolEvent>) => void
     onDelta?: (text: string) => void
   }): Promise<Response>
 }
 
 export type Execution = Parameters<Adapter['execute']>[0]
-export type Connected = Pick<Execution, 'agent' | 'signal' | 'cwd' | 'resume'> & {
+export type Connected = Pick<Execution, 'agent' | 'signal' | 'cwd' | 'resume' | 'mode'> & {
   prepare: (info: Capabilities) => Execution
 }
 
 export const errors = z.enum([
+  'POLICY_CHANGED','PENDING_REVIEW','PERMIT_REQUIRED','PROHIBITED','INTEGRITY_FAILED','RESOURCE_LIMIT',
   'INVALID_CONFIG', 'INVALID_PROMPT', 'UNKNOWN_AGENT', 'DUPLICATE_NAME',
   'UNKNOWN_ADAPTER', 'UNSUPPORTED_PROVIDER', 'UNSUPPORTED_MODEL',
   'UNSUPPORTED_EFFORT', 'INVALID_CAPABILITIES', 'INVALID_RESPONSE',

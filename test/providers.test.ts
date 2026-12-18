@@ -3,13 +3,14 @@ import { once } from 'node:events'
 import { createServer, type RequestListener } from 'node:http'
 import { resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { fixtureAdapter } from './fixtures/peer.ts'
 import { Core } from '../src/core.ts'
 import { Store } from '../src/store.ts'
 import { claude } from '../src/native/claude.ts'
 import { localCommand } from '../src/native/generic.ts'
 import { compatible, endpoint } from '../src/providers/openai-compatible.ts'
 
-function fixture(t: TestContext, scenario = 'ok') {
+function fixture(t: TestContext, scenario = 'ok', http = false, free = false) {
   const store = new Store(':memory:')
   const original = process.env
   process.env = { ...original, HEPHAESTUS_API_DEMO_KEY: 'PRIVATE',
@@ -18,15 +19,16 @@ function fixture(t: TestContext, scenario = 'ok') {
   delete process.env.ANTHROPIC_API_KEY
   t.after(() => { store.close(); process.env = original })
   const peer = { file: process.execPath, args: [resolve('test/fixtures/claude.mjs'), scenario] }
-  return new Core(store, [compatible(), claude(peer)])
+  return new Core(store, [fixtureAdapter(http ? compatible() : claude(peer), free ? 'freellm' : http ? 'demo' : 'configured')])
 }
 
-const config = { adapter: 'claude', provider: 'configured', name: 'Chat', model: 'demo', effort: 'high' }
+const config = { adapter: 'mock', provider: 'offline', name: 'Chat', model: 'demo', effort: 'high' }
 
 test('Claude forwards explicit settings, streams text only and resumes', async t => {
   const core = fixture(t)
   await assert.rejects(core.register({ ...config, effort: 'low' }), /UNSUPPORTED_EFFORT/)
-  await assert.rejects(core.register({ ...config, provider: 'freellm' }), /PROVIDER_UNCONFIGURED/)
+  delete process.env.HEPHAESTUS_API_FREELLM_URL
+  await assert.rejects(claude().discover('freellm', new AbortController().signal), /PROVIDER_UNCONFIGURED/)
   await core.register(config)
   const chunks: string[] = []
   const first = await core.run('Chat', '--task', undefined, { onDelta: text => chunks.push(text) })
@@ -66,6 +68,23 @@ test('ACP requires a named operator profile and a fixed absolute command', t => 
   }
 })
 
+test('a credential reflected across stream events is rejected before disclosure', async t => {
+  const core = await api(t, (req, res) => {
+    if (req.method === 'GET') return res.end(models)
+    res.setHeader('content-type','text/event-stream')
+    for (const content of ['safe PRI','VATE']) {
+      res.write('data: ' + JSON.stringify({model:'demo',choices:[{delta:{content}}]}) + '\n\n')
+    }
+    res.end('data: [DONE]\n\n')
+  })
+  await core.register(apiAgent)
+  let text = ''
+  const result = await core.run('Chat','test',undefined,{onDelta:chunk=>{text+=chunk}})
+  assert.equal(result.task.error,'INVALID_RESPONSE')
+  assert.equal(text,'safe ')
+  assert.equal(result.output,null)
+})
+
 test('blocks ambiguous or insecure endpoints', () => {
   for (const url of ['invalid', 'http://example.org', 'file:///tmp', 'https://token@example.org',
     'https://example.org/?key=a', 'https://example.org/#token']) {
@@ -74,8 +93,8 @@ test('blocks ambiguous or insecure endpoints', () => {
   assert.equal(endpoint('https://example.org/v1/').url, 'https://example.org/v1')
 })
 
-async function api(t: TestContext, handler: RequestListener) {
-  const core = fixture(t)
+async function api(t: TestContext, handler: RequestListener, free = false) {
+  const core = fixture(t, 'ok', true, free)
   const server = createServer(handler)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -91,7 +110,7 @@ async function api(t: TestContext, handler: RequestListener) {
   return core
 }
 
-const apiAgent = { ...config, adapter: 'openai-compatible', provider: 'demo' }
+const apiAgent = config
 const models = JSON.stringify({ data: [{ id: 'demo', execution_status: 'ready' }, { id: 'auto' },
   { id: 'fusion' }, { id: 'claude-opus-4-5' }, { id: 'offline', available: false },
   { id: 'drained', execution_status: 'exhausted' }, { id: 'ineligible', execution_status: 'needsKey' }] })
@@ -101,12 +120,12 @@ test('FreeLLM excludes unavailable and routed models and requires a report', asy
     assert.equal(req.headers.authorization, undefined)
     if (req.method === 'GET') res.end(models)
     else res.end(JSON.stringify({ choices: [{ message: { content: 'text' }, finish_reason: 'stop' }] }))
-  })
-  const info = await core.discover(apiAgent.adapter, 'freellm')
+  }, true)
+  const info = await core.discover(apiAgent.adapter, 'offline')
   assert.deepEqual(info.models, [{ id: 'demo', efforts: [] }])
-  await assert.rejects(core.register({ ...apiAgent, provider: 'freellm', model: 'drained' }), /QUOTA_EXHAUSTED/)
-  await assert.rejects(core.register({ ...apiAgent, provider: 'freellm' }), /UNSUPPORTED_EFFORT/)
-  await core.register({ ...apiAgent, provider: 'freellm', effort: undefined })
+  await assert.rejects(core.register({ ...apiAgent, model: 'drained' }), /QUOTA_EXHAUSTED/)
+  await assert.rejects(core.register({ ...apiAgent }), /UNSUPPORTED_EFFORT/)
+  await core.register({ ...apiAgent, effort: undefined })
   assert.equal((await core.run('Chat', 'test')).task.error, 'INVALID_RESPONSE')
 })
 
@@ -118,8 +137,8 @@ test('FreeLLM holds early text until the selected model is confirmed', async t =
     res.write('data: {"choices":[{"delta":{"content":"early"}}]}\n\n')
     const final = { model, choices: [{ delta: { content: ' text' }, finish_reason: 'stop' }] }
     res.end('data: ' + JSON.stringify(final) + '\n\ndata: [DONE]\n\n')
-  })
-  await core.register({ ...apiAgent, provider: 'freellm', effort: undefined })
+  }, true)
+  await core.register({ ...apiAgent, effort: undefined })
   for (model of [undefined, 'other', 'demo']) {
     let text = ''
     const result = await core.run('Chat', 'test', undefined, { onDelta: chunk => { text += chunk } })
