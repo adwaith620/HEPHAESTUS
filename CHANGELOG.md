@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 · Local source release preparation
+
+- Include the Phase 8 features and provider restrictions listed under rc.1. Check the [qualified configurations and upgrade steps](docs/release.md) before use.
+- Identify builds as `adwaith620/HEPHAESTUS`. Use a dedicated directory for new installations and detect existing state without moving it. Reject ambiguous defaults and incompatible core or memory tables before migration or backup.
+- Require OpenCode to confirm plan mode on the isolated llama.cpp route and refuse mode changes during inference.
+- Record the repository in the dependency inventory. Verify downloads in a separate directory and reject oversized or linked inputs. Preserve the published rc.1 artifacts.
+
 ## 0.8.0-rc.1 · Phase 8
 
 - Require reviewed account and mode declarations for external discovery and execution. Suspend unresolved gateway profiles and Antigravity delegation. Read the [migration notes](docs/PHASE_8_REPORT.md) first.

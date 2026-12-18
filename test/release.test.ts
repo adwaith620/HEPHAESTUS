@@ -9,7 +9,7 @@ import { Core } from '../src/core.ts'
 import { Vault } from '../src/brain/vault.ts'
 import { digest, markdown } from '../src/brain/model.ts'
 import { mock } from '../src/mock.ts'
-import { backup, restore } from '../src/maintenance.ts'
+import { backup, defaultHome, restore } from '../src/maintenance.ts'
 import { confidential, redact } from '../src/privacy.ts'
 import { runFlow } from '../src/flow/engine.ts'
 import { workspace } from '../src/flow/model.ts'
@@ -27,6 +27,54 @@ function fixture(t: TestContext) {
   const file = join(home, 'core.sqlite')
   return { home, vault, file, dest: join(parent, 'backup'), next: join(parent, 'new home') }
 }
+
+test('new state is scoped, legacy state stays accessible and competing homes require a choice', t => {
+  const { home } = fixture(t)
+  const scoped = join(home, '.adwaith620-hephaestus')
+  const legacy = join(home, '.hephaestus')
+  assert.equal(defaultHome(home), scoped)
+  mkdirSync(legacy)
+  writeFileSync(join(legacy, 'other.txt'), 'unrelated')
+  assert.equal(defaultHome(home), scoped)
+  const file = join(legacy, 'core.sqlite')
+  new Store(file).close()
+  const original = readFileSync(file)
+  assert.equal(defaultHome(home), legacy)
+  mkdirSync(scoped)
+  assert.throws(() => defaultHome(home), /AMBIGUOUS_HOME/)
+  assert.deepEqual(readFileSync(file), original)
+})
+
+test('matching version numbers cannot authorize opening or copying a foreign core', async t => {
+  const { home, dest } = fixture(t)
+  const legacy = join(home, '.hephaestus')
+  mkdirSync(legacy)
+  const file = join(legacy, 'core.sqlite')
+  for (const version of [1, 2]) {
+    const db = new DatabaseSync(file)
+    db.exec('CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY) STRICT; PRAGMA user_version=' + version)
+    db.close()
+    const original = readFileSync(file)
+    assert.throws(() => defaultHome(home), /INCOMPATIBLE_STORE/)
+    assert.throws(() => new Store(file), /INCOMPATIBLE_STORE/)
+    await assert.rejects(backup(legacy, dest + version), /INCOMPATIBLE_STORE/)
+    assert.deepEqual(readFileSync(file), original)
+  }
+})
+
+test('a foreign version-one ledger is rejected before note operations or snapshot', async t => {
+  const { home, vault, file, dest } = fixture(t)
+  new Store(file).close()
+  new Vault(vault).close()
+  const ledger = join(vault, 'Hephaestus', '.history', 'revisions.sqlite')
+  const db = new DatabaseSync(ledger)
+  db.exec('ALTER TABLE revisions RENAME COLUMN entry TO unrelated')
+  db.close()
+  const original = readFileSync(ledger)
+  assert.throws(() => new Vault(vault), /INCOMPATIBLE_STORE/)
+  await assert.rejects(backup(home, dest), /INCOMPATIBLE_STORE/)
+  assert.deepEqual(readFileSync(ledger), original)
+})
 
 test('backup and restore recover exact history, reports, settings and approved Markdown', async t => {
   const { home, file, vault, dest, next } = fixture(t)

@@ -5,9 +5,9 @@ import { appendFileSync } from 'node:fs'
 const [scenario, log] = process.argv.slice(2)
 if (process.env.HEPHAESTUS_TEST_PRIVATE || process.env.ANTHROPIC_AUTH_TOKEN || process.env.HEPHAESTUS_API_DEMO_KEY) process.exit(2)
 let effort = 'high'
-let mode = 'build'
+let mode = scenario === 'leave-plan' ? 'plan' : 'build'
 const options = () => [
-  ...(scenario === 'plan' ? [{ id: 'mode', type: 'select', name: 'Mode', category: 'mode',
+  ...(scenario === 'plan' || scenario === 'leave-plan' ? [{ id: 'mode', type: 'select', name: 'Mode', category: 'mode',
     currentValue: mode, options: ['plan', 'build'].map(value => ({ name: value, value })) }] : []),
   { id: 'model', type: 'select', name: 'Model', category: 'model', currentValue: 'demo',
     options: [{ value: 'demo', name: 'Demo' }] },
@@ -81,6 +81,9 @@ for await (const line of createInterface({ input: process.stdin })) {
       continue
     }
     if (scenario === 'plan' && mode !== 'plan') process.exit(6)
+    if (scenario === 'leave-plan') notice('session/update', {
+      sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: 'default' },
+    })
     if (scenario === 'escalate') notice('session/update', {
       sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: 'auto' },
     })

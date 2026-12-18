@@ -313,6 +313,7 @@ function App() {
           <div>
             {offline ? 'Disconnected' : 'Local engine'}
             <small>Studio v{state.release}</small>
+            <small>{state.repository}</small>
           </div>
         </div>
       </aside>

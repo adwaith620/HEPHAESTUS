@@ -1,6 +1,6 @@
 # Security policy and trust boundaries
 
-Phase 7 is a local release candidate. Read the [audit findings and remaining risks](docs/audit.md). For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
+The v0.8.0 source targets a single operator on a trusted local machine. Read the [audit findings and remaining risks](docs/audit.md). For a suspected vulnerability, use GitHub's private vulnerability reporting option if enabled. If unavailable, open a minimal issue requesting a private contact channel. Keep exploit details, secrets, prompts and databases out of public issues. Only the current main branch is maintained during development.
 
 ## What the current implementation enforces
 

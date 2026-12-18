@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .hephaestus/
+.adwaith620-hephaestus/
 /Hephaestus/
 *.sqlite*
 *.db*

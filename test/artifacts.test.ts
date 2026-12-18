@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gzipSync } from 'node:zlib'
-import { checksums, releaseName, verifyArtifacts } from '../tools/artifacts.ts'
+import { linkSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { artifactReader, checksums, releaseName, verifyArtifacts } from '../tools/artifacts.ts'
+
+test('verification rejects linked, oversized and non-file inputs before reading them', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'heph-download-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const read = artifactReader(dir)
+  const file = join(dir, 'build.sha256')
+  writeFileSync(file, Buffer.alloc(1025))
+  assert.throws(() => read('build.sha256'), /Unsafe artifact/)
+  writeFileSync(file, 'original')
+  assert.equal(read('build.sha256').toString(), 'original')
+  linkSync(file, join(dir, 'alias'))
+  assert.throws(() => read('build.sha256'), /Unsafe artifact/)
+  assert.throws(() => read('.'), /Unsafe artifact/)
+})
 
 test('stable and candidate versions have distinct safe artifact names', () => {
   for (const version of ['0.7.0-rc.2', '0.8.0-rc.1', '0.7.0', '1.0.0']) {

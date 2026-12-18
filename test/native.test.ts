@@ -12,7 +12,7 @@ import { acpAdapter } from '../src/native/acp.ts'
 import { hermes } from '../src/native/hermes.ts'
 import { resolveNative } from '../src/native/process.ts'
 
-function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp' | 'kiro' | 'copilot' | 'opencode', scenario: string) {
+function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp' | 'kiro' | 'copilot' | 'opencode', scenario: string, openCodeProvider = 'ollama') {
   const dir = mkdtempSync(join(tmpdir(), 'hephaestus-peer-'))
   const log = join(dir, 'methods')
   const store = new Store(':memory:')
@@ -30,7 +30,7 @@ function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp' 
   const adapter = { codex: codex(launch), antigravity: antigravity(launch), hermes: hermes(launch), acp: acpAdapter('acp', () => launch),
     kiro: acpAdapter('kiro', () => launch), copilot: acpAdapter('copilot', () => launch),
     opencode: acpAdapter('opencode', () => launch) }[type]
-  const core = new Core(store, [fixtureAdapter(adapter, { codex: 'openai', antigravity: 'google', hermes: 'configured', acp: 'test_peer', kiro:'aws',copilot:'github',opencode:'ollama' }[type])])
+  const core = new Core(store, [fixtureAdapter(adapter, { codex: 'openai', antigravity: 'google', hermes: 'configured', acp: 'test_peer', kiro:'aws',copilot:'github',opencode:openCodeProvider }[type])])
   const config = { adapter: 'mock', name: 'Test', provider: 'offline',
     model: 'demo', effort: 'low' }
   return { core, store, config, log: () => readFileSync(log, 'utf8') }
@@ -86,6 +86,17 @@ for (const type of ['codex', 'antigravity', 'hermes', 'acp', 'kiro', 'copilot', 
     })
   }
 }
+
+test('isolated OpenCode requires an advertised plan and refuses a switch to default', async t => {
+  for (const scenario of ['good', 'plan', 'leave-plan']) {
+    const { core, config, log } = setup(t, 'opencode', scenario, 'llamacpp')
+    await core.register(config)
+    const run = await core.run(config.name, 'task')
+    if (scenario === 'plan') assert.equal(run.output, 'hello')
+    else assert.equal(run.task.error, 'PERMISSION_DENIED')
+    if (scenario === 'good') assert.doesNotMatch(log(), /session\/prompt/)
+  }
+})
 
 test('generic ACP switches build to advertised plan and rejects mid-turn escalation', async t => {
   for (const scenario of ['plan', 'escalate']) {

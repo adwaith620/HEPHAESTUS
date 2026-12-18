@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { checksums, releaseName, verifyArtifacts } from './artifacts.ts'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { artifactReader, checksums, releaseName, verifyArtifacts } from './artifacts.ts'
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { confidential } from '../src/privacy.ts'
@@ -12,11 +12,16 @@ const lock = JSON.parse(read('package-lock.json'))
 const check = (ok, reason) => { if (!ok) throw Error(reason) }
 const name = releaseName(pkg.version)
 check(pkg.private === true && pkg.name === '@adwaith620/hephaestus' && pkg.license === 'Apache-2.0', 'Review release metadata.')
-check(!process.argv[2] || ['--check', '--verify'].includes(process.argv[2]), 'Unknown release mode.')
+check(pkg.repository === 'github:adwaith620/HEPHAESTUS' && lock.name === pkg.name &&
+  lock.packages[''].name === pkg.name, 'Repository or lockfile identity mismatch.')
+const args = process.argv.slice(2)
+const [mode, directory = 'dist'] = args
+check(args.length === 0 || (mode === '--check' && args.length === 1) ||
+  (mode === '--verify' && args.length <= 2 && directory), 'Unknown release mode or extra arguments.')
 check(lock.version === pkg.version && lock.packages[''].version === pkg.version, 'Lockfile version mismatch.')
 for (const path of ['README.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/release.md',
   'docs/audit.md', 'docs/performance.md', 'THIRD_PARTY_NOTICES.md']) check(read(path).length, 'Missing ' + path)
-check(read('CHANGELOG.md').split(/\r?\n/).some(line => line.split(' · ')[0] === '## ' + pkg.version), 'Update the changelog.')
+check(read('CHANGELOG.md').split(/\r?\n/).find(line => line.startsWith('## '))?.split(' · ')[0] === '## ' + pkg.version, 'Update the changelog.')
 const licenses = new Set(['MIT', 'Apache-2.0', 'OFL-1.1', 'ISC'])
 const components = Object.entries(lock.packages).filter(([path]) => path).map(([path, item]) => {
   check(licenses.has(item.license), 'Review license for ' + path)
@@ -26,7 +31,7 @@ const components = Object.entries(lock.packages).filter(([path]) => path).map(([
     integrity: item.integrity, development: !!item.dev, optional: !!item.optional }
 })
 console.log('Release metadata and ' + components.length + ' locked component records checked.')
-if (process.argv[2] === '--check') process.exit(0)
+if (mode === '--check') process.exit(0)
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true })
 check(!git('status', '--porcelain').trim(), 'Prepare from a clean checkout.')
@@ -43,19 +48,23 @@ for (const entry of entries) {
   }
 }
 const prefix = '--prefix=' + name + '/'
-const expected = Buffer.from(JSON.stringify({ version: pkg.version, commit, components }, null, 2) + '\n')
-const artifact = file => readFileSync(join('dist', file))
-if (process.argv[2] === '--verify') {
+const expected = Buffer.from(JSON.stringify({ repository: pkg.repository, version: pkg.version, commit, components }, null, 2) + '\n')
+if (mode === '--verify') {
   const tar = execFileSync('git', ['archive', '--format=tar', prefix, commit], {
     windowsHide: true, maxBuffer: 64 * 1024 * 1024,
   })
-  verifyArtifacts(name, tar, expected, artifact)
+  verifyArtifacts(name, tar, expected, artifactReader(directory))
   console.log('Verified archive, inventory and checksums against ' + commit)
   process.exit(0)
 }
 mkdirSync('dist', { recursive: true })
+const artifact = artifactReader('dist')
 const archive = name + '.tar.gz'
 const inventory = name + '.inventory.json'
+for (const file of [archive, inventory, name + '.sha256']) {
+  const stat = lstatSync(join('dist', file), { throwIfNoEntry: false })
+  check(!stat || stat.isFile() && stat.nlink === 1, 'Unsafe release destination: ' + file)
+}
 git('archive', '--format=tar.gz', prefix, '--output=' + join('dist', archive), commit)
 writeFileSync(join('dist', inventory), expected)
 const hashes = checksums(name, artifact(archive), artifact(inventory))

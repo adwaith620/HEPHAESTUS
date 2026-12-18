@@ -1,5 +1,7 @@
 # Phase 8 checkpoint
 
+**19 December 2026 · v0.8.0 preparation.** The [Windows qualification record](release.md#windows-qualification) covers the rc.1 upgrade, native and local inference tests, three consultations, Studio, offline checks and dependency review. The user authorized pushing the preparation changes. The published candidate stays intact. Check the exact push in Actions before tagging or distributing a stable build.
+
 **18 December 2026 · Follow-up verification completed.** The three live workflow blockers below are resolved on Windows. See the [report](PHASE_8_REPORT.md) for 25 added files and 48 modifications. Earlier entries preserve the initial constraints and findings.
 
 Base 55b5240 · 17 December 2026 · Local changes only. No AGENTS.md in the checkout. No initial worktree changes. The Phase 8 attachment governs execution, with no commit, push, deployment or publication.

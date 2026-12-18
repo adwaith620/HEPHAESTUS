@@ -7,7 +7,7 @@
 4. **Flow.** [Workflows and evidence](flow.md) cover runtime roles, bounded delegation, structured consultations, native resumption, dependencies, parallel steps, consensus, review and persisted reports. A retry restarts incomplete steps. It cannot guarantee deterministic model output.
 5. **Additional providers.** [Configuration and live evidence](providers.md) cover Claude Code, Hermes, OpenAI-compatible APIs including FreeLLMAPI, and generic ACP. Repeat the opt-in tests for each new endpoint, agent version and account type.
 6. **Studio.** [Local Studio and live evidence](studio.md) cover the visual editor, reports, event history, chat, permission boundaries, workspace inspection and memory approvals. Continue to test browser protections and expose richer provider usage when the harness supplies it.
-7. **Release.** See [installation and release gates](release.md), [security and licensing review](audit.md), [performance evidence](performance.md) and [contributor instructions](../CONTRIBUTING.md). Public distribution requires a separate decision after verification and naming clearance.
+7. **Release.** See [installation and release gates](release.md), [security and licensing review](audit.md), [performance evidence](performance.md) and [contributor instructions](../CONTRIBUTING.md). Use the [repository-qualified name](audit.md#naming-and-release-decision) for the source package. Publication requires a separate decision after verification.
 
 8. **Ecosystem.** [Progress and gates](PHASE_8_REPORT.md) cover route policy, ACP, native presets, managed inference, Studio and SDK. The OpenCode, custom API and llama.cpp workflow demonstrations passed on Windows. Recheck platform behavior and provider terms before promotion.
 

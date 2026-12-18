@@ -1,4 +1,6 @@
-# Phase 7 security and licensing review
+# Security and licensing review
+
+For v0.8.0, the core and revision ledger check for the required strict SQLite tables and ordered columns before migration and snapshot. This detects accidental database collisions. Schema recognition cannot authenticate a store, so continue to require a private, trusted directory. The isolated OpenCode route requires explicit plan mode through execution. The artifact reader checks file type, link count and size before reading a download. [Release procedure](release.md).
 
 Reviewed 16 December 2026 for 0.7.0-rc.1. This is a first-party source review with regression tests and local live checks. It covers a single trusted operator on a private machine. No independent penetration test, provider assessment or legal opinion was commissioned. See the [security policy](../SECURITY.md) for reporting and operating assumptions.
 
@@ -25,6 +27,6 @@ The lockfile contains 44 dependency records including platform-specific optional
 
 ## Naming and release decision
 
-The 17 December recheck also found [an overlapping agent workflow project](https://github.com/amurshak/hephaestus). Use the full repository identity `adwaith620/HEPHAESTUS` when identifying this candidate. If another program uses `~/.hephaestus`, select a separate private absolute `HEPHAESTUS_HOME` before starting Studio or the CLI. The release checker now enforces the scoped private npm identity. A brand decision remains open.
+Use the repository-qualified identity `adwaith620/HEPHAESTUS` for v0.8.0 source distribution on GitHub. The release checker enforces the repository and private `@adwaith620/hephaestus` package identity. The inventory, doctor and Studio identify the source. New state uses `~/.adwaith620-hephaestus`. See [existing installations](release.md#upgrade-and-recover).
 
-The [unscoped npm package](https://www.npmjs.com/package/hephaestus) was already taken at version 0.2.1. Another [AI project using Hephaestus](https://github.com/Nakul-Sinha/hephaestus) also surfaced. No public version was returned for the proposed scoped package during the check. This does not establish reservation or trademark rights. Retain the working name and private package setting for evaluation. Before public branding or package publication, complete a jurisdiction-specific [clearance search](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks), resolve conflicts and secure explicit release approval.
+The December review found [an existing npm package](https://www.npmjs.com/package/hephaestus) and separate [agent workflow](https://github.com/amurshak/hephaestus) and [AI](https://github.com/Nakul-Sinha/hephaestus) projects with similar names. This distribution choice makes no claim of exclusive naming rights or trademark clearance. Keep registry publication and broader branding separate pending owner approval and a jurisdiction-specific [clearance review](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks).

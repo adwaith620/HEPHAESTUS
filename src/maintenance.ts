@@ -9,15 +9,35 @@ import { databaseFiles } from './privacy.ts'
 import { readText, VaultFiles } from './brain/files.ts'
 import { decode, fingerprint, markdown, type Revision } from './brain/model.ts'
 import { resolveNative } from './native/process.ts'
-import { version } from './version.ts'
+import { repository, version } from './version.ts'
+import { checkSchema } from './schema.ts'
 
-export const stateHome = () => process.env.HEPHAESTUS_HOME ?? join(homedir(), '.hephaestus')
+const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false })
+
+export function defaultHome(root: string) {
+  const scoped = join(root, '.adwaith620-hephaestus')
+  const legacy = join(root, '.hephaestus')
+  const prior = exists(legacy)
+  if (prior?.isSymbolicLink()) throw new Fault('UNSAFE_PATH')
+  if (!prior?.isDirectory() || !exists(join(legacy, 'core.sqlite'))) return scoped
+  if (exists(scoped)) throw new Fault('AMBIGUOUS_HOME')
+  // Never initialize or migrate an unidentified legacy installation.
+  const file = join(legacy, 'core.sqlite')
+  databaseFiles(file)
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000')
+    checkSchema(db, 'core')
+  } finally { db.close() }
+  return legacy
+}
+
+export const stateHome = () => process.env.HEPHAESTUS_HOME ?? defaultHome(homedir())
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const format = z.strictObject({
   format: z.literal(1), created: z.iso.datetime(), version: z.string(), core: hash, ledger: hash.nullable(),
 })
-const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false })
 function directory(path: string) {
   if (!isAbsolute(path) || !exists(path)?.isDirectory()) throw new Fault('UNSAFE_PATH')
 }
@@ -49,8 +69,7 @@ function inspect<T>(path: string, use: (db: DatabaseSync) => T) {
 
 function snapshot(source: string, destination: string, ledger = false) {
   inspect(source, db => {
-    const schema = db.prepare('PRAGMA user_version').get()?.user_version
-    if (schema !== 1 && (ledger || schema !== 2)) throw new Fault('INCOMPATIBLE_STORE')
+    const schema = checkSchema(db, ledger ? 'ledger' : 'core')
     if (ledger) {
       if (db.prepare('SELECT 1 FROM revisions WHERE pending=1 LIMIT 1').get()) throw new Fault('MEMORY_PENDING')
     } else {
@@ -155,12 +174,11 @@ export function doctor() {
   const file = join(home, 'core.sqlite')
   if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
   if (exists(home)) directory(home)
-  const schema = exists(file) ? inspect(file, db => db.prepare('PRAGMA user_version').get()?.user_version) : null
-  if (schema !== null && schema !== 1 && schema !== 2) throw new Fault('INCOMPATIBLE_STORE')
+  const schema = exists(file) ? inspect(file, db => checkSchema(db, 'core')) : null
   const binaries = (['git', 'codex', 'agy', 'claude', 'hermes'] as const).map(name => {
     try { resolveNative(name); return [name, true] }
     catch { return [name, false] }
   })
-  return { version, node: process.version, platform: process.platform, arch: process.arch,
+  return { repository, version, node: process.version, platform: process.platform, arch: process.arch,
     schema, vaultConfigured: !!process.env.HEPHAESTUS_VAULT, binariesFound: Object.fromEntries(binaries) }
 }

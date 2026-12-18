@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Fault } from '../contract.ts'
 import { confidential } from '../privacy.ts'
+import { checkSchema } from '../schema.ts'
 import { readText, VaultFiles } from './files.ts'
 import {
   change, decode, digest, edited, fingerprint, markdown, record, type Revision,
@@ -23,8 +24,7 @@ export class Vault {
     try {
       this.#db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL')
       this.#locked(() => {
-        const version = this.#db.prepare('PRAGMA user_version').get()?.user_version
-        if (version === 0 && !this.#db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {
+        if (checkSchema(this.#db, 'ledger', true) === 0) {
           this.#db.exec(`
             CREATE TABLE revisions (
               id TEXT NOT NULL, version INTEGER NOT NULL, entry TEXT NOT NULL,
@@ -32,7 +32,7 @@ export class Vault {
             ) STRICT;
             PRAGMA user_version=1;
           `)
-        } else if (version !== 1) throw new Fault('INCOMPATIBLE_STORE')
+        }
       })
     } catch (error) { this.close(); throw error }
   }

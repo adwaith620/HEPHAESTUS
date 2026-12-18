@@ -2,6 +2,19 @@
 
 Measurements below were collected on Windows x64, Node 26.4.0, on 16 December 2026. Keep runtime, machine, power settings and storage comparable when repeating them. CI runs only the offline workload.
 
+## v0.8.0 repeat · 19 December 2026
+
+On Windows x64 and Node 26.4.0, we repeated the workload below with the verified rc.1 source and the stable checkout. An initial comparison overlapped the test suite and showed higher stable dispatch medians of 15.207 and 12.798 ms. The table gives a second comparison after the suite finished. All times are milliseconds.
+
+| Run order | Task median / p95 | Workflow median / p95 | First timeline | Poll median / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 0.8.0 | 9.731 / 12.120 | 33.539 / 38.403 | 16.230 | 1.168 / 1.920 |
+| rc.1 | 9.477 / 11.865 | 28.970 / 37.424 | 12.322 | 0.746 / 1.402 |
+| rc.1 | 8.361 / 10.505 | 22.793 / 31.450 | 10.427 | 0.739 / 1.179 |
+| 0.8.0 | 7.301 / 10.555 | 25.372 / 30.521 | 10.821 | 0.831 / 1.472 |
+
+The observed task and workflow ranges overlapped. Poll medians were higher on both stable runs. The sample size and changing host load limit conclusions. These measurements exclude startup, including the new schema checks.
+
 ## Local work
 
 Run `npm run benchmark`. The script creates a disposable on-disk store, warms up ten tasks, measures 250 serial mock tasks and runs 50 one-step workflows with 24 KiB synthetic outputs. It checks the task and flow counts on the first timeline read and each subsequent poll. Repeated reads include JSON serialization. Browser rendering and HTTP are excluded.

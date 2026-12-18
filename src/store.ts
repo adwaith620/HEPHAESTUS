@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { databaseFiles } from './privacy.ts'
+import { checkSchema } from './schema.ts'
 import { snapshot, type Workflow } from './flow/model.ts'
 import { agentSchema, Fault, type Agent } from './contract.ts'
 import { eventSchema, taskSchema, transition, type Change, type Task } from './lifecycle.ts'
@@ -41,13 +42,8 @@ export class Store {
     try {
       this.#db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF')
       this.#transaction(() => {
-        const version = this.#db.prepare('PRAGMA user_version').get()?.user_version
-        if (version === 0) {
-          if (this.#db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {
-            throw new Fault('INCOMPATIBLE_STORE')
-          }
-          this.#db.exec(schema)
-        } else if (version !== 1 && version !== 2) throw new Fault('INCOMPATIBLE_STORE')
+        const version = checkSchema(this.#db, 'core', true)
+        if (version === 0) this.#db.exec(schema)
         if (version !== 2) {
           this.#db.exec(`
             CREATE TABLE workflows (

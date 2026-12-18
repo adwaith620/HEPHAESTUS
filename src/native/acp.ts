@@ -35,6 +35,8 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
   let id: string
   let output = ''
   let reported: Selection
+  const requirePlan = key === 'opencode' && context?.agent.provider === 'llamacpp'
+  const allowedMode = (value?: string) => requirePlan ? value === 'plan' : safeMode(value)
   const app = new ClientApp()
     .onRequest('session/request_permission', () => {
       proc.fail(new Fault('PERMISSION_DENIED'))
@@ -53,10 +55,10 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
         try { run?.onEvent?.({ type: update.sessionUpdate, status: update.status ?? undefined }) }
         catch { proc.fail(new Fault('ADAPTER_FAILED')) }
       } else if (update.sessionUpdate === 'current_mode_update') {
-        if (!safeMode(update.currentModeId)) proc.fail(new Fault('PERMISSION_DENIED'))
+        if (!allowedMode(update.currentModeId)) proc.fail(new Fault('PERMISSION_DENIED'))
       } else if (update.sessionUpdate === 'config_option_update') {
         try {
-          if (!safeMode(option(update.configOptions, 'mode')?.current)) proc.fail(new Fault('PERMISSION_DENIED'))
+          if (!allowedMode(option(update.configOptions, 'mode')?.current)) proc.fail(new Fault('PERMISSION_DENIED'))
           reported = readSelection(update.configOptions)
           if (reported.model !== model || (run?.configured.effort && reported.effort !== run.configured.effort)) {
             proc.fail(new Fault('SELECTION_MISMATCH'))
@@ -135,7 +137,7 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
   const mode = option(options, 'mode')
   // Some clients (including OpenCode) start in a write-capable build mode.
   // Only move to an explicitly advertised plan mode. Never auto-approve.
-  const preferred = key === 'acp' && process.env.HEPHAESTUS_ACP_CUSTOM_MODE
+  const preferred = requirePlan ? 'plan' : key === 'acp' && process.env.HEPHAESTUS_ACP_CUSTOM_MODE
   if (preferred) {
     if (!safeMode(preferred) || !mode?.values.includes(preferred)) throw new Fault('PERMISSION_DENIED')
     await set('mode', preferred)
@@ -146,7 +148,7 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
     throw new Fault('SELECTION_MISMATCH')
   }
   const currentMode = option(options, 'mode')?.current
-  if (!safeMode(currentMode)) {
+  if (!allowedMode(currentMode)) {
     throw new Fault('PERMISSION_DENIED')
   }
   proc.ready(() => agent.notify('session/cancel', { sessionId: id }))

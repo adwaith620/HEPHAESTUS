@@ -12,7 +12,7 @@ import { resolveNative } from '../native/process.ts'
 import { Store } from '../store.ts'
 import { runFlow } from '../flow/engine.ts'
 import { confidential, redact } from '../privacy.ts'
-import { version } from '../version.ts'
+import { repository, version } from '../version.ts'
 import type { Task } from '../lifecycle.ts'
 import { plan, summary, workspace } from '../flow/model.ts'
 import { assertSeparateWorkspace } from '../brain/files.ts'
@@ -156,7 +156,7 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
       const allowed = permitted(store)
       const { tasks, flows } = store.timeline(scope)
       return {
-        release: version,
+        release: version, repository,
         workspace: basename(cwd), path: cwd, version: process.version,
         adapters: adapters.map(a => a.key), agents, vault: root ?? null, localVault: localVault ?? null,
         categories: note.shape.category.options, project: project(),

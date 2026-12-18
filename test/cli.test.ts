@@ -24,6 +24,23 @@ function sandbox(t: TestContext) {
   return { db, env, home, call, cli }
 }
 
+test('doctor identifies the project and refuses an unrelated database without altering it', t => {
+  const { db, cli, call } = sandbox(t)
+  const info = cli('doctor')
+  assert.equal(info.repository, 'adwaith620/HEPHAESTUS')
+  assert.equal(info.schema, null)
+  const connection = new DatabaseSync(db)
+  connection.exec('CREATE TABLE personal (data TEXT); PRAGMA user_version=2')
+  connection.close()
+  const before = readFileSync(db)
+  for (const command of ['doctor', 'agents']) {
+    const result = call(command)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /"error":"INCOMPATIBLE_STORE"/)
+  }
+  assert.deepEqual(readFileSync(db), before)
+})
+
 test('local example survives restarts, reads stdin and leaves no prompt in SQLite', t => {
   const { cli, db } = sandbox(t)
   assert.equal(cli('capabilities', 'mock', 'offline').sessions, false)

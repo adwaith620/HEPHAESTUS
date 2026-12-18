@@ -4,7 +4,7 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**[Phase 8 source prerelease · v0.8.0-rc.1](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1)** includes the Studio catalogue, native ACP presets, managed local inference and adapter SDK. Review the [verification report](docs/PHASE_8_REPORT.md) and [installation and recovery guide](docs/release.md) before upgrading. The npm package remains private.
+**v0.8.0 · Stable release preparation** for [adwaith620/HEPHAESTUS](https://github.com/adwaith620/HEPHAESTUS) includes the Studio catalogue, native ACP presets, managed local inference and adapter SDK. Read the [upgrade guide](docs/release.md) and [provider matrix](docs/matrix.md) first. See [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for published builds. The npm package remains private.
 
 With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 
@@ -59,7 +59,7 @@ A successful run records `queued → running → succeeded`. This confirms that 
 
 * Run `node src/cli.ts help` for the full command list. Most commands emit JSON. `stream` emits JSON Lines, memory edits use an interactive preview and `brain mcp` uses stdio. Usage errors exit 2, failures exit 1 and aborted runs exit 130.
 * Use `node src/cli.ts run Forge -` to read a prompt from stdin. Command-line arguments can appear in shell history.
-* State lives in `~/.hephaestus/core.sqlite`. Set `HEPHAESTUS_HOME` to an absolute, private local directory for a separate registry. Keep it outside repositories and synced vaults.
+* New installations use `~/.adwaith620-hephaestus/core.sqlite`. Existing installations can keep `~/.hephaestus`. If both homes exist, select your registry with an absolute, private `HEPHAESTUS_HOME` outside repositories and synced vaults. [Upgrade and recovery](docs/release.md#upgrade-and-recover).
 * Run `node src/cli.ts recover` after a crash. It marks abandoned tasks interrupted when the local owner process is known to have exited. It never retries a task. Use `tasks` to inspect the result.
 * The registry stores names and selection metadata. Studio also stores explicitly saved workflow instructions and team settings. The event log stores transitions and error codes. Standalone tasks omit prompt and output text. **Workflow reports store agent outputs in plaintext** and can contain sensitive context. Native agents maintain their own history. Tasks can contain native session identifiers and a hash of the workspace path. Read the [security model](SECURITY.md) before adding adapters.
 

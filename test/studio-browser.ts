@@ -56,6 +56,7 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
     const nav = (name: string) => page.locator('nav').getByTitle(name).click()
     await page.goto(studio.link)
     await button('Run workflow').waitFor()
+    await page.getByText('adwaith620/HEPHAESTUS', { exact: true }).waitFor()
     assert.ok(!page.url().includes('#'))
     assert.equal(await page.locator('.node').count(), 4)
     await nav('Agents')
