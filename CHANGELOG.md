@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · Phase 8
+## 0.8.0-rc.1 · Phase 8
 
 - Require reviewed account and mode declarations for external discovery and execution. Suspend unresolved gateway profiles and Antigravity delegation. Read the [migration notes](docs/PHASE_8_REPORT.md) first.
 - Add the metadata-only ACP registry, pinned native presets, managed Chat Completions sessions, optional scoped tools and usage reporting.

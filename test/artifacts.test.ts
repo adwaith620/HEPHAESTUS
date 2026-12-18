@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib'
 import { checksums, releaseName, verifyArtifacts } from '../tools/artifacts.ts'
 
 test('stable and candidate versions have distinct safe artifact names', () => {
-  for (const version of ['0.7.0-rc.2', '0.7.0', '1.0.0']) {
+  for (const version of ['0.7.0-rc.2', '0.8.0-rc.1', '0.7.0', '1.0.0']) {
     assert.equal(releaseName(version), 'hephaestus-' + version)
   }
   for (const version of ['0.7', 'v1.0.0', '00.1.0', '1.0.0-rc.0', '../1.0.0', '0.7.0-dev']) {

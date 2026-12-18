@@ -4,7 +4,7 @@
 
 Hephaestus is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 8 is unreleased.** The last local candidate version remains 0.7.0-rc.2. [Read the audit and verification report](docs/PHASE_8_REPORT.md). See the [installation and recovery guide](docs/release.md), [security audit](docs/audit.md) and [benchmarks](docs/performance.md). The npm package remains private. Check [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for published builds.
+**[Phase 8 source prerelease · v0.8.0-rc.1](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1)** includes the Studio catalogue, native ACP presets, managed local inference and adapter SDK. Review the [verification report](docs/PHASE_8_REPORT.md) and [installation and recovery guide](docs/release.md) before upgrading. The npm package remains private.
 
 With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 

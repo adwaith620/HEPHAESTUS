@@ -1,6 +1,8 @@
 # Hephaestus Phase 8 implementation and verification
 
-18 December 2026 · Windows x64 · Node 26.4.0 · baseline 55b5240 · unreleased
+18 December 2026 · Windows x64 · Node 26.4.0 · baseline 55b5240 · Phase 8 source candidate v0.8.0-rc.1
+
+Live results below cover [the Phase 8 implementation](https://github.com/adwaith620/HEPHAESTUS/commit/e8a6b81231cd396d49168ede8cca48491dff0054). See [the prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) for the release commit, build verification and downloads.
 
 ## Executive summary
 
@@ -103,7 +105,7 @@ See [security boundaries](../SECURITY.md). The review covered the code and deter
 | ACP CDN and local tool | Fetched and cached registry v1.0.0, 46 entries. Cache read verified. Separate local stdio MCP initialization, list and word-count invocation passed. |
 | `npm run test:live` | Both native clients passed on 17 December and again on 18 December in temporary workspaces. Each returned an exact streamed random code and recalled it in a second native process after SQLite reopen. Codex reported gpt-6.3-astra with low effort. Antigravity reported gemini-4-hydrogen with low effort. Both kept the original session ID. Independent verification stayed null. |
 | Live memory and Studio | Both Codex and Antigravity read two approved revisions after vault reopen. The Edge journey with two Codex identities passed a mention, memory approval, handoff, report replay and narrow-screen navigation. |
-| Dependencies and release | npm audit returned zero known vulnerabilities on 18 December. Release metadata and 44 locked component records passed. The push workflow runs the archive rehearsal in a clean checkout. No release was published. |
+| Dependencies and release | npm audit returned zero known vulnerabilities on 18 December. Release metadata and 44 locked component records passed. The push workflow runs the archive rehearsal in a clean checkout. |
 
 **Corrections during development.** An incomplete usage fixture initially failed one of 37 managed checks. Correcting the missing round allowed all 37 to pass without inferring unknown usage. Type checking caught a selector type. Edge found an inaccessible category label. Both were corrected and rerun. The final audit removed a production mock shortcut, corrected the gateway reference, tightened identity checks, endpoint binding and stale-session handling, and added mixed-adapter and secret-reflection regression coverage. See the [checkpoint](PHASE_8_PROGRESS.md) for intermediate results.
 

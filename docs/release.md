@@ -1,6 +1,6 @@
 # Installation, recovery and release
 
-The Windows records below describe earlier builds. For Phase 8 follow the [current restrictions](PROVIDER_COMPLIANCE.md) and [verification report](PHASE_8_REPORT.md). Use a backup and a new state directory when testing an older reader. New fields in existing JSON records can be rejected by older strict readers.
+The [Phase 8 source candidate](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) is v0.8.0-rc.1. Follow the [current restrictions](PROVIDER_COMPLIANCE.md) and [verification report](PHASE_8_REPORT.md). The Windows records at the end describe earlier builds. Use a backup and a new state directory when testing an older reader. New fields in existing JSON records can be rejected by older strict readers.
 
 ## Install from source
 
@@ -9,6 +9,7 @@ Use Git, npm and Node 24.12+ or 26.4+ within those major versions. Use a current
 ```sh
 git clone https://github.com/adwaith620/HEPHAESTUS.git
 cd HEPHAESTUS
+git checkout --detach v0.8.0-rc.1
 npm run setup
 npm run doctor
 npm run verify
@@ -67,7 +68,7 @@ The trusted commit is the reference point. A self-consistent checksum file alone
 
 ## First stable source release
 
-The proposed version is 0.7.0. Keep rc.1 immutable. After resolving the [name review](audit.md#naming-and-release-decision), update package and lock versions together, add an exact changelog heading and update the README. Retest the resulting commit using the checklist above. Changing the version changes the runtime identifier, inventory and source archive. Never rename an earlier candidate's files for promotion. Compare all six build hashes and independently verify the final downloads against the approved commit.
+Keep published release candidates immutable. After resolving the [name review](audit.md#naming-and-release-decision), choose a stable version, update package and lock versions together, add an exact changelog heading and update the README. Retest the resulting commit using the checklist above. Changing the version changes the runtime identifier, inventory and source archive. Never rename an earlier candidate's files for promotion. Compare all six build hashes and independently verify the final downloads against the approved commit.
 
 ## Windows live record · 17 December 2026
 
