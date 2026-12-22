@@ -15,9 +15,9 @@ const install = spawnSync(process.execPath, [npm, 'ci', '--include=dev', '--igno
   cwd, stdio: 'inherit', windowsHide: true,
 })
 if (install.status !== 0) throw Error('Locked installation failed.')
-const home = mkdtempSync(join(tmpdir(), 'heph-install-'))
+const home = mkdtempSync(join(tmpdir(), 'talos-install-'))
 try {
-  const env = { ...process.env, HEPHAESTUS_HOME: home, HEPHAESTUS_VAULT: '', HEPHAESTUS_READERS: '' }
+  const env = { ...process.env, TALOS_HOME: home, TALOS_VAULT: '', TALOS_READERS: '' }
   function cli(...args) {
     const child = spawnSync(process.execPath, ['src/cli.ts', ...args], { cwd, encoding: 'utf8', env, windowsHide: true })
     if (child.status !== 0) throw Error('CLI installation check failed.')
@@ -28,5 +28,6 @@ try {
     throw Error('State or dispatch check failed.')
   }
   await import('esbuild').then(({ transformSync }) => transformSync('const ok: boolean = true', { loader: 'ts' }))
+  await (await import('../src/studio/assets.ts')).prepareStudio()
   console.log('Installation verified in a disposable registry. Start with npm run studio.')
 } finally { rmSync(home, { recursive: true, force: true, maxRetries: 3 }) }

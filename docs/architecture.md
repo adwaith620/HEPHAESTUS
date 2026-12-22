@@ -1,5 +1,7 @@
 # Architecture and protocol boundaries
 
+[Phase 9](PHASE_9_REPORT.md) adds workspace-bound provider accounts, capability discovery and grants, task checkpoints and a second, separately authorized MCP listener. The local Studio interface owns all configuration, pairing and approvals alongside the CLI. The remote listener can submit only bounded text work to a limited set of local agents. Both paths use Core and Flow. No provider runs at startup.
+
 Phase 8 adds a [policy engine](PROVIDER_COMPLIANCE.md), [integration catalogue](matrix.md) and [adapter SDK](sdk.md). The CLI and [Studio](studio.md) support [workflows](flow.md) across [native agents](native.md), [additional providers](providers.md) and an offline mock. See [native execution](native.md) for process, session and evidence boundaries. See [feasibility](feasibility.md), [decisions](decisions.md), [roadmap](roadmap.md) and [trust boundaries](../SECURITY.md).
 
 ```text
@@ -59,3 +61,10 @@ Sequence is globally increasing in one database. Use sequence for ordering, UTC 
 * [Shared AI Brain](brain.md) supplies a scoped reader to Core and a separate stdio MCP server. The MCP client can search and read. The trusted CLI and authenticated Studio editor offer edits with an interactive approval tied to the vault, exact bytes, scope and prior state. An MCP caller cannot self-authorize.
 * [Flow](flow.md) validates the dependency graph before dispatch. Step roles and participants come from the user. The scheduler runs independent steps in bounded batches and enforces depth, time and consultation limits. Advisor and worker turns alternate in one slot. Each session resumes using a successful task from the same workspace, workflow, step and agent. The engine assigns sender and recipient IDs, a workflow sequence and correlation IDs. It stores final messages and reports in a separate workflows table.
 * Operational tasks and personal memory have separate stores. Native filesystem confinement is required before granting workers write access.
+
+## TALOS control paths
+
+- **Identity and discovery.** The adapter plus provider and authorization mode select the policy. A workspace account UUID selects a launcher key slot or an existing native identity. A named agent pins that account, model and optional effort. A workflow step adds a role and optional required capability IDs. Runtime discovery and explicit grants filter candidates before dispatch. The adapter still enforces model settings.
+- **Continuity.** The workspace hash keys project settings and the timeline. Core retrieves the approved handover on a fresh task, then records the observed outcome and writes a private revision through the vault. Pending records can be reconciled. Personal changes require the original preview and an affirmative response. The note index is local to the open vault.
+- **Remote.** Studio enables the MCP listener and grants scopes. Streamable HTTP requests reach a new SDK transport per POST. Local bearer proofs or server-validated OAuth claims identify the pairing. Jobs use the existing task and workflow APIs and survive a client disconnect while the service runs. Their IDs and reports are stored in SQLite. A new pairing has no access to old jobs. Native stdio memory remains independently read-only.
+- **Packaging.** Setup writes a source-keyed Studio bundle. Browser assets are local. ACP and HTTP MCP dependencies load when needed. See [ADR 007](decisions.md#adr-007--talos-local-control-and-delegated-access).

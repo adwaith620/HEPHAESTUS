@@ -1,32 +1,11 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import { assets } from './assets.ts'
 import { ZodError } from 'zod'
 import { Fault, safeCode, type Adapter } from '../contract.ts'
 import type { Store } from '../store.ts'
 import { createRuntime, type Actions } from './actions.ts'
-
-const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<title>Hephaestus Studio</title><link rel="stylesheet" href="/app.css">' +
-  '<script defer src="/app.js"></script></head><body><div id="root"></div></body></html>'
-
-async function assets() {
-  const result = await build({
-    absWorkingDir: fileURLToPath(new URL('../../', import.meta.url)),
-    entryPoints: ['src/studio/ui/app.tsx'], bundle: true, minify: true, write: false,
-    outfile: 'app.js', loader: { '.woff2': 'dataurl' }, jsx: 'automatic', platform: 'browser',
-    define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent',
-  })
-  const files = new Map<string, [string, string]>([['/', ['text/html', html]]])
-  for (const file of result.outputFiles) {
-    if (file.path.endsWith('.js')) files.set('/app.js', ['text/javascript', file.text])
-    if (file.path.endsWith('.css')) files.set('/app.css', ['text/css', file.text])
-  }
-  return files
-}
 
 async function body(req: IncomingMessage) {
   let size = 0
@@ -39,7 +18,7 @@ async function body(req: IncomingMessage) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
 }
 
-export async function serveStudio(store: Store, adapters: Adapter[], localVault?: string) {
+export async function serveStudio(store: Store, adapters: Adapter[], localVault?: string, control?:{key:string,stop:()=>void,open?:(link:string)=>void}) {
   const files = await assets()
   const runtime = createRuntime(store, adapters, localVault)
   const token = randomBytes(32).toString('hex')
@@ -63,10 +42,24 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
     const deny = (status: number) => { res.writeHead(status); res.end() }
     const path = req.url ?? ''
     if (req.headers.host !== host || !host) return deny(403)
+    if(control && req.method==='POST' && path==='/control'){
+      const provided=Buffer.from(req.headers.authorization??''), secret=Buffer.from('Bearer ' + control.key)
+      if(req.headers.origin || provided.length!==secret.length || !timingSafeEqual(provided,secret))return deny(403)
+      let action=''
+      try{for await(const chunk of req){action+=chunk;if(action.length>10)return deny(400)}}catch{return deny(400)}
+      if(!['status','stop','open'].includes(action))return deny(400)
+      res.end('ok',()=>{
+        if(action==='stop')control.stop()
+        if(action==='open')control.open?.('http://'+host+'/#'+token)
+      })
+      return
+    }
     const asset = files.get(path)
     if (req.method === 'GET' && asset) {
-      res.writeHead(200, { 'content-type': asset[0] + '; charset=utf-8' })
-      res.end(asset[1])
+      const compressed=req.headers['accept-encoding']?.split(',').some(v=>v.trim()==='gzip')
+      res.writeHead(200, { 'content-type': asset.type + '; charset=utf-8',vary:'Accept-Encoding',
+        ...(compressed&&{'content-encoding':'gzip'}) })
+      res.end(compressed?asset.gzip:asset.text)
       return
     }
     if (req.method !== 'POST' || !path.startsWith('/api/')) return deny(404)
@@ -75,7 +68,7 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
         req.headers['content-type'] !== 'application/json' ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return deny(403)
     const action = path.slice(5)
-    const limited = ['register', 'discover', 'git', 'edit', 'probe', 'refreshRegistry'].includes(action)
+    const limited = ['register', 'discover', 'git', 'edit', 'probe', 'refreshRegistry','inspectProfile'].includes(action)
     if (limited && busy >= 3) return deny(429)
     if (limited) busy++
     try {
@@ -90,6 +83,9 @@ export async function serveStudio(store: Store, adapters: Adapter[], localVault?
         }, disconnect.signal)
         res.end()
       } else {
+        if(action==='shutdown' && control && data && typeof data==='object' && 'confirm' in data && data.confirm===true){
+          res.end('true',control.stop);return
+        }
         if (!Object.hasOwn(runtime.actions, action)) return deny(404)
         const result = await runtime.actions[action as keyof Actions](data)
         res.writeHead(200, { 'Content-Type': 'application/json' })

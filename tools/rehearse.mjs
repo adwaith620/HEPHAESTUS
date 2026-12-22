@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const npm = process.env.npm_execpath
 assert(npm && isAbsolute(npm), 'Use npm run release:rehearse')
-const base = 'hephaestus-' + JSON.parse(readFileSync('package.json', 'utf8')).version
+const base = 'talos-' + JSON.parse(readFileSync('package.json', 'utf8')).version
 const options = { stdio: 'inherit', windowsHide: true }
 const build = () => {
   execFileSync(process.execPath, ['tools/release.mjs'], options)
@@ -22,7 +22,7 @@ const build = () => {
 }
 assert.equal(build(), build(), 'Repeated builds differ')
 execFileSync(process.execPath, ['tools/release.mjs', '--verify'], options)
-const dir = mkdtempSync(join(tmpdir(), 'heph-rc-'))
+const dir = mkdtempSync(join(tmpdir(), 'talos-rc-'))
 try {
   execFileSync('tar', ['-xzf', join('dist', base + '.tar.gz'), '-C', dir], options)
   for (const task of ['setup', 'release:check', 'verify']) {

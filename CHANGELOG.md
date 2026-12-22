@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-rc.1 · TALOS development preview
+
+- Rename Hephaestus to TALOS with compatible state and vault detection. See [Phase 9](docs/TALOS.md).
+- Add workspace account bindings, explicit capability grants and workflow requirements.
+- Add tracked project checkpoints and handover, memory command previews and file imports.
+- Add an optional scoped MCP listener, client revocation, approval requests and OAuth resource checks.
+- Add setup, desktop shortcuts, an optional Windows tray controller and cached Studio assets.
+- Recover tracked tasks across isolated workflow directories. Drop pending writes on restore or opt-out.
+
 ## 0.8.0 · Local source release preparation
 
 - Include the Phase 8 features and provider restrictions listed under rc.1. Check the [qualified configurations and upgrade steps](docs/release.md) before use.

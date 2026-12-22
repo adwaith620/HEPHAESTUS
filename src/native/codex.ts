@@ -1,3 +1,6 @@
+import { capability, type Capability } from '../inventory.ts'
+import { accountContext } from '../config.ts'
+import { digest } from '../brain/model.ts'
 import { authorize } from '../policy.ts'
 import { version } from '../version.ts'
 import { createInterface } from 'node:readline'
@@ -45,7 +48,7 @@ async function connect(proc: NativeProcess) {
       fail(error instanceof Fault ? error : new Fault('PROTOCOL_ERROR'))
     }
   })
-  await rpc.call('initialize', { clientInfo: { name: 'hephaestus', title: 'Hephaestus', version } })
+  await rpc.call('initialize', { clientInfo: { name: 'talos', title: 'TALOS', version } })
   send({ method: 'initialized', params: {} })
   return rpc
 }
@@ -81,12 +84,52 @@ const threadSchema = z.object({
 })
 const turnSchema = z.object({ id: z.string(), status: z.string(), error: z.unknown().optional() })
 
+async function identity(rpc:Awaited<ReturnType<typeof connect>>,auth:string) {
+  const result=z.object({account:z.object({type:z.string(),email:z.string().nullish(),planType:z.string().nullish()}).nullable()})
+    .safeParse(await rpc.call('account/read',{refreshToken:false}))
+  const a=result.data?.account
+  if(!a || a.type!==auth) throw new Fault('AUTH_REQUIRED')
+  if(!accountContext.getStore()) return {}
+  if(!a.email) throw new Fault('AUTH_REQUIRED')
+  const identity=digest(a.email.trim().toLowerCase())
+  const expected=accountContext.getStore()?.identity
+  if(expected && expected!==identity) throw new Fault('AUTH_REQUIRED')
+  return {identity,plan:a.planType??undefined}
+}
+
+export function accountInfo(signal:AbortSignal,auth:string) {
+  return withNative({file:resolveNative('codex'),args:['app-server']},signal,async proc=>{
+    const rpc=await connect(proc)
+    const user=await identity(rpc,auth)
+    const rates=await rpc.call('account/rateLimits/read',{}).catch(()=>null)
+    const primary=z.object({rateLimits:z.object({primary:z.object({resetsAt:z.int().nonnegative().nullish()}).nullable()})}).safeParse(rates)
+    const items:Capability[]=[]
+    const unavailable:string[]=[]
+    // Select harmless labels only, never store paths, descriptions or credentials.
+    for(const method of ['skills/list','app/list'] as const){
+      try {
+        const params=method==='skills/list'?{cwds:[process.cwd()],forceReload:true}:{limit:100}
+        const result=z.object({data:z.array(z.unknown()),nextCursor:z.string().nullish()}).parse(await rpc.call(method,params))
+        const rows=method==='skills/list'?result.data.flatMap(d=>z.object({skills:z.array(z.unknown())}).parse(d).skills):result.data
+        for(const row of rows.slice(0,200)){
+          const value=z.object({name:z.string(),enabled:z.boolean().optional(),isEnabled:z.boolean().optional(),isAccessible:z.boolean().optional()}).safeParse(row).data
+          if(!value)continue
+          const item=capability.safeParse({name:value.name,source:method,available:method==='app/list'?
+            !!(value.isEnabled&&value.isAccessible):value.enabled===true})
+          if(item.success)items.push(item.data)
+        }
+        if(result.nextCursor||rows.length>200)unavailable.push(method+' partial')
+      }catch{unavailable.push(method)}
+    }
+    return {...user,items,unavailable,reset:primary.data?.rateLimits.primary?.resetsAt??undefined}
+  })
+}
+
 async function execute(proc: NativeProcess, request: Execution, expectedAuth?: string) {
   const rpc = await connect(proc)
   if (expectedAuth) {
-    const state = z.object({ account: z.object({ type: z.string() }).nullable() }).safeParse(
-      await rpc.call('account/read', { refreshToken: false }))
-    if (!state.success || state.data.account?.type !== expectedAuth) throw new Fault('AUTH_REQUIRED')
+    const user=await identity(rpc,expectedAuth)
+    if(accountContext.getStore() && (!user.identity || !accountContext.getStore()?.identity)) throw new Fault('AUTH_REQUIRED')
   }
   const { resume, configured: { model, effort }, prompt, signal } = request
   const started = threadSchema.parse(await rpc.call(resume ? 'thread/resume' : 'thread/start', {

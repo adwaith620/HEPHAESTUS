@@ -68,6 +68,11 @@ export class Store {
       PRIMARY KEY (workspace,name)
     ) STRICT`)
     return {
+      get: (name:string): unknown => {
+        const row = this.#db.prepare('SELECT data FROM studio WHERE workspace=? AND name=?').get(workspace,name)
+        return row ? JSON.parse(String(row.data)) : undefined
+      },
+      remove: (name:string) => { this.#db.prepare('DELETE FROM studio WHERE workspace=? AND name=?').run(workspace,name) },
       list: () => this.#db.prepare('SELECT name,data FROM studio WHERE workspace=? ORDER BY name')
         .all(workspace).map(row => ({ name: String(row.name), data: JSON.parse(String(row.data)) as unknown })),
       save: (name: string, data: unknown) => {
@@ -154,7 +159,8 @@ export class Store {
     return agentSchema.parse(JSON.parse(String(row.data)))
   }
 
-  enqueue(agent: Agent, resumedFrom?: string, context?: { workflowId: string, step: string, cwd: string }): Task {
+  enqueue(agent: Agent, resumedFrom?: string, context?: { workflowId: string, step: string, cwd: string },
+          tracking?: import('./projects.ts').Project): Task {
     const workspace = createHash('sha256').update(realpathSync.native(context?.cwd ?? process.cwd())).digest('hex')
     const task = taskSchema.parse({
       ...(context && { workflowId: context.workflowId, step: context.step }),
@@ -178,6 +184,10 @@ export class Store {
         task.sessionId = previous.sessionId
       }
       this.#db.prepare('INSERT INTO tasks VALUES (?, ?, ?)').run(task.id, agent.id, JSON.stringify(task))
+      // Keep the parent project even when a parallel step runs in a separate directory.
+      if (tracking) this.studio('tracking:' + tracking.id).save(task.id, {
+        snapshot: tracking, name: agent.name, provider: agent.provider, account: agent.account,
+      })
       this.#record(task)
       return task
     })

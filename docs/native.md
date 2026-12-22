@@ -13,7 +13,7 @@ Install dependencies with `npm ci --ignore-scripts`. Use your own native login a
 | codex / openai | [Codex App Server](https://developers.openai.com/codex/app-server/) over stdio | A signed-in Codex CLI with model/list, thread/start, thread/resume and turn/start support. Check `codex login status`. Use the OpenAI provider. |
 | antigravity / google | [Antigravity CLI ACP](https://antigravity.google/docs/cli/acp/) over stdio | Native agy with ACP v1 and [session configuration](https://agentclientprotocol.com/protocol/session-config-options). Check `agy acp --help` and complete sign-in using the official CLI if necessary. |
 
-Hephaestus searches absolute PATH entries and also checks `~/.gemini/bin` for agy. Set `HEPHAESTUS_CODEX` or `HEPHAESTUS_AGY` to an absolute executable path if needed. Windows requires the actual .exe, including for npm installations with a .cmd shim. Do not set these variables from untrusted project files.
+TALOS searches absolute PATH entries and also checks `~/.gemini/bin` for agy. Set `TALOS_CODEX` or `TALOS_AGY` to an absolute executable path if needed. Windows requires the actual .exe, including for npm installations with a .cmd shim. Do not set these variables from untrusted project files.
 
 ```sh
 node src/cli.ts capabilities codex openai
@@ -43,12 +43,12 @@ node src/cli.ts resume TASK_ID "Use no tools. Repeat your last reply."
 
 Use the successful task's id for TASK_ID. Run from the same canonical directory with the same state directory. A normal run starts a fresh session. Resume continues the current native history, even when the supplied task is an older turn. SQLite serializes resume claims for the same agent and session. After an abrupt CLI exit, inspect the native session and run `recover` before retrying.
 
-The `stream` command writes JSON Lines with text deltas and a final result. Deltas are provisional and may precede a failed or cancelled result. Always check the terminal state. A dash in place of the prompt reads stdin. Ctrl+C requests cancellation. Hephaestus never invokes a shell to interpret prompts.
+The `stream` command writes JSON Lines with text deltas and a final result. Deltas are provisional and may precede a failed or cancelled result. Always check the terminal state. A dash in place of the prompt reads stdin. Ctrl+C requests cancellation. TALOS never invokes a shell to interpret prompts.
 
 ## Behavior and evidence
 
 * Codex requests read-only execution with on-request approvals. It checks the returned provider, sandbox, thread model and requested effort before sending a turn. It sends the same selection on turn/start and treats a reroute notification as failure. Only the current turn's assistant message deltas are streamed.
-* Antigravity runs `agy acp --sandbox` using the official [TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk). It checks returned model and thought level after selection, uses session/resume or the advertised session/load fallback and ignores replayed history. A successful turn needs end_turn. Hephaestus declines permission prompts. The native CLI's terminal sandbox is not a universal read-only filesystem.
+* Antigravity runs `agy acp --sandbox` using the official [TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk). It checks returned model and thought level after selection, uses session/resume or the advertised session/load fallback and ignores replayed history. A successful turn needs end_turn. TALOS declines permission prompts. The native CLI's terminal sandbox is not a universal read-only filesystem.
 * Both use native settings and authentication. Respect [OpenAI terms](https://openai.com/policies/terms-of-use/), [Antigravity terms](https://antigravity.google/terms/) and applicable account agreements. No OAuth export, proxy, account switching or quota workaround is involved. The process environment excludes API keys by default. Custom environment-only authentication is outside this version.
 * `reported` records native **configuration** evidence. It cannot attest to the underlying inference system. `verified` stays null. Standalone tasks omit prompt and output text. [Workflows](flow.md) persist final agent outputs and messages in SQLite. Native agents may retain both. Task JSON adds optional sessionId, workspace hash and resumedFrom fields. Back up the state directory before upgrading. Older strict readers may reject newer records.
 * Missing binaries, known authentication and quota failures, permission denials and early exits produce bounded error codes. Unknown native errors are redacted. Setup has a 45-second deadline. The bridge sets no token or generation time limit. On cancellation it attempts turn/interrupt or session/cancel before closing stdin and stopping an unresponsive child. External work may continue.
@@ -60,7 +60,7 @@ Each selected adapter consumes two live turns. These tests run in an empty tempo
 PowerShell example after discovering both model IDs and effort tokens:
 
 ```powershell
-$env:HEPHAESTUS_LIVE = 'both'
+$env:TALOS_LIVE = 'both'
 $env:LIVE_CODEX_MODEL = 'CODEX_MODEL_ID'
 $env:LIVE_CODEX_EFFORT = 'CODEX_EFFORT'
 $env:LIVE_ANTIGRAVITY_MODEL = 'ANTIGRAVITY_MODEL_ID'

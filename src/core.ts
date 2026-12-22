@@ -1,3 +1,6 @@
+import { projects } from './projects.ts'
+import { accountContext } from './config.ts'
+import { accounts, bindAccount, inspectAccount } from './profiles.ts'
 import { bindAdapter, type Manifest } from './sdk.ts'
 import { authorize, authorizeAgent, localOpenCodeModel } from './policy.ts'
 import { workspace } from './flow/model.ts'
@@ -10,13 +13,17 @@ import {
 import { withContext, type MemoryReader } from './brain/search.ts'
 import type { Store } from './store.ts'
 
+export type DispatchGate = (name: string) => { handover: boolean, paired?: readonly string[] }
+
 export class Core {
+  readonly #gate: DispatchGate | undefined
   readonly #policies = new Map<string,Manifest[]>()
   readonly #store: Store
   readonly #memory: MemoryReader | undefined
   readonly #adapters = new Map<string, Adapter>()
 
-  constructor(store: Store, adapters: Adapter[], memory?: MemoryReader) {
+  constructor(store: Store, adapters: Adapter[], memory?: MemoryReader, gate?: DispatchGate) {
+    this.#gate = gate
     this.#memory = memory
     this.#store = store
     for (const adapter of adapters) {
@@ -50,14 +57,28 @@ export class Core {
     }
   }
 
+  async inspect(id:string,signal=new AbortController().signal,model?:string) {
+    const p=accounts(this.#store).get(id)
+    return inspectAccount(this.#store,id,()=>this.discover(p.adapter,p.provider,signal,model),signal)
+  }
+
   async validate(input: unknown, signal = new AbortController().signal) {
     const config = parseRegistration(input)
     if (confidential(JSON.stringify(config))) throw new Fault('PERMISSION_DENIED')
     if (config.tools === 'off' && !['managed','mock'].includes(config.adapter)) throw new Fault('INVALID_CONFIG')
-    negotiate(await this.discover(config.adapter, config.provider, signal, config.model), config)
+    if(config.account && accountContext.getStore()?.id!==config.account){
+      bindAccount(this.#store,config.account,config.adapter,config.provider)
+      await this.inspect(config.account,signal,config.model)
+      return accountContext.run(bindAccount(this.#store,config.account,config.adapter,config.provider),()=>this.validateBound(config,signal))
+    }
+    return this.validateBound(config,signal)
+  }
+
+  private async validateBound(config:ReturnType<typeof parseRegistration>,signal:AbortSignal) {
+    negotiate(config.account ? accounts(this.#store).get(config.account).info! : await this.discover(config.adapter, config.provider, signal, config.model), config)
     signal.throwIfAborted()
     const { auth } = authorize(config.adapter,config.provider,'single',config.model)
-    return { ...config, ...(config.adapter === 'codex' && { auth }), ...(config.here && { bound: workspace() }) }
+    return { ...config, ...(config.adapter === 'codex' && { auth }), ...((config.here || config.account) && { here:true, bound: workspace() }) }
   }
 
   async register(input: unknown, signal = new AbortController().signal) {
@@ -67,7 +88,7 @@ export class Core {
   async edit(id:string, revision:number, input:unknown, signal = new AbortController().signal) {
     const config = parseRegistration(input)
     const current = this.#store.agent(config.name)
-    if (current.id !== id || current.adapter !== config.adapter || current.provider !== config.provider ||
+    if (current.id !== id || current.account !== config.account || current.adapter !== config.adapter || current.provider !== config.provider ||
         (current.bound && current.bound !== workspace())) throw new Fault('PERMISSION_DENIED')
     return this.#store.revise({ ...await this.validate(input,signal), id },revision)
   }
@@ -85,7 +106,22 @@ export class Core {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new Fault('INVALID_PROMPT')
     const agent = Object.freeze(this.#store.agent(name))
     if (agent.here && agent.bound !== workspace()) throw new Fault('PERMISSION_DENIED')
-    const { id, requested, sessionId: resume } = this.#store.enqueue(agent, options.resumeFrom, options.flow)
+    const project=projects(this.#store)
+    const initial=project.current()
+    const access=this.#gate?.(name)
+    const context=options.resumeFrom||access?.handover===false?'':project.handover(agent,access?.paired)
+    const run=()=>this.dispatch(agent,context+prompt,signal,options,initial?.enabled ? initial : undefined)
+    const result=await (agent.account
+      ? accountContext.run(bindAccount(this.#store,agent.account,agent.adapter,agent.provider),run) : run())
+    try{
+      if(initial?.enabled) await project.checkpoint(result.task,result.output)
+    }
+    catch{console.error('Project checkpoint pending. Inspect project status before resuming.')}
+    return result
+  }
+
+  private async dispatch(agent:import('./contract.ts').Agent,prompt:string,signal:AbortSignal,options:NonNullable<Parameters<Core['run']>[3]>,tracking?:import('./projects.ts').Project) {
+    const { id, requested, sessionId: resume } = this.#store.enqueue(agent, options.resumeFrom, options.flow, tracking)
     const cancel = () => ({ task: this.#store.change(id, { state: 'cancelled' }), output: null })
     let reported: Selection | null = null
     let sessionId: string | undefined
@@ -96,7 +132,7 @@ export class Core {
       if (signal.aborted) return cancel()
       const adapter = this.#adapter(agent.adapter)
       const mode = options.flow ? 'workflow' as const : 'single' as const
-      const check = () => authorizeAgent(agent, mode)
+      const check = () => { this.#gate?.(agent.name); authorizeAgent(agent, mode) }
       check()
       const context = {
         mode,
@@ -139,6 +175,10 @@ export class Core {
     } catch (error) {
       if (signal.aborted) return cancel()
       const code = safeCode(error, 'ADAPTER_FAILED')
+      if(agent.account && ['QUOTA_EXHAUSTED','AUTH_REQUIRED'].includes(code)){
+        const manager=accounts(this.#store)
+        manager.save({...manager.get(agent.account),error:code,info:undefined})
+      }
       return {
         task: this.#store.change(id, { state: 'failed', error: code, reported }),
         output: null,

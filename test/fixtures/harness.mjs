@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline'
 import { appendFileSync } from 'node:fs'
 
 const [scenario, log] = process.argv.slice(2)
-if (process.env.HEPHAESTUS_TEST_PRIVATE || process.env.ANTHROPIC_AUTH_TOKEN || process.env.HEPHAESTUS_API_DEMO_KEY) process.exit(2)
+if (process.env.TALOS_TEST_PRIVATE || process.env.ANTHROPIC_AUTH_TOKEN || process.env.TALOS_API_DEMO_KEY) process.exit(2)
 let effort = 'high'
 let mode = scenario === 'leave-plan' ? 'plan' : 'build'
 const options = () => [
@@ -60,7 +60,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (method === 'session/load') update('history')
     if (params.mcpServers?.length) {
       const [tool] = params.mcpServers
-      if (tool.name !== 'hephaestus-text' || tool.command !== process.execPath || tool.env.length ||
+      if (tool.name !== 'talos-text' || tool.command !== process.execPath || tool.env.length ||
           tool.args.length !== 1 || !tool.args[0].endsWith('text-mcp.ts')) process.exit(9)
       appendFileSync(log,'text-mcp\n')
     }

@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { Fault } from '../contract.ts'
 import { acpAdapter } from './acp.ts'
 import { verifyBinary } from './identity.ts'
@@ -17,7 +18,7 @@ export const nativeProfiles = {
 // Keep the local-only preset separate from existing OpenCode providers,
 // credentials, plugins and sessions. Only one model may be used for all turns.
 export function localOpenCodeEnvironment() {
-  const root = process.env.HEPHAESTUS_OPENCODE_LOCAL_HOME
+  const root = env.TALOS_OPENCODE_LOCAL_HOME
   if (
     !root ||
     !isAbsolute(root) ||
@@ -68,13 +69,13 @@ export function nativeProfile(key: keyof typeof nativeProfiles) {
   return acpAdapter(key, (name) => {
     const local = key === 'opencode' && name === 'llamacpp'
     if (!local && provider !== name) throw new Fault('UNSUPPORTED_PROVIDER')
-    const prefix = 'HEPHAESTUS_' + key.toUpperCase()
-    const file = process.env[prefix + '_FILE'] ?? resolveNative(binary)
+    const prefix = 'TALOS_' + key.toUpperCase()
+    const file = env[prefix + '_FILE'] ?? resolveNative(binary)
     if (/copilot-shim/i.test(file)) throw new Fault('NATIVE_MISSING')
-    const identity = process.env[prefix + '_ID'] ?? (local ? 'OpenCode' : binary)
+    const identity = env[prefix + '_ID'] ?? (local ? 'OpenCode' : binary)
     if (!/^[\w .-]{1,80}$/.test(identity)) throw new Fault('INVALID_CONFIG')
     return {
-      file: verifyBinary(file, process.env[prefix + '_SHA256'] ?? '', [binary]),
+      file: verifyBinary(file, env[prefix + '_SHA256'] ?? '', [binary]),
       args: local ? ['acp', '--pure'] : [...args],
       identity,
       ...(local && { env: localOpenCodeEnvironment() }),

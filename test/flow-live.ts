@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
@@ -18,12 +19,12 @@ import { registration } from '../src/contract.ts'
 import { runFlow } from '../src/flow/engine.ts'
 import { hash } from '../src/flow/model.ts'
 
-if (process.env.HEPHAESTUS_LIVE !== 'workflow') throw new Error('This test requires explicit worker settings and consumes live quota.')
+if (env.TALOS_LIVE !== 'workflow') throw new Error('This test requires explicit worker settings and consumes live quota.')
 
 test('live advisor delegation, mid-task consultation, session continuity and independent review', async t => {
   const cwd = process.cwd()
-  const work = mkdtempSync(join(tmpdir(), 'hephaestus-work-'))
-  const state = mkdtempSync(join(tmpdir(), 'hephaestus-state-'))
+  const work = mkdtempSync(join(tmpdir(), 'talos-work-'))
+  const state = mkdtempSync(join(tmpdir(), 'talos-state-'))
   const vault = new Vault(state)
   const database = join(state, 'core.sqlite')
   const store = new Store(database)

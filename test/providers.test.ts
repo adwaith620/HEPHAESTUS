@@ -13,8 +13,8 @@ import { compatible, endpoint } from '../src/providers/openai-compatible.ts'
 function fixture(t: TestContext, scenario = 'ok', http = false, free = false) {
   const store = new Store(':memory:')
   const original = process.env
-  process.env = { ...original, HEPHAESTUS_API_DEMO_KEY: 'PRIVATE',
-    ANTHROPIC_AUTH_TOKEN: 'sample-token', HEPHAESTUS_CLAUDE_MODELS: '{"demo":["high"]}' }
+  process.env = { ...original, TALOS_API_DEMO_KEY: 'PRIVATE',
+    ANTHROPIC_AUTH_TOKEN: 'sample-token', TALOS_CLAUDE_MODELS: '{"demo":["high"]}' }
   delete process.env.ANTHROPIC_BASE_URL
   delete process.env.ANTHROPIC_API_KEY
   t.after(() => { store.close(); process.env = original })
@@ -27,7 +27,7 @@ const config = { adapter: 'mock', provider: 'offline', name: 'Chat', model: 'dem
 test('Claude forwards explicit settings, streams text only and resumes', async t => {
   const core = fixture(t)
   await assert.rejects(core.register({ ...config, effort: 'low' }), /UNSUPPORTED_EFFORT/)
-  delete process.env.HEPHAESTUS_API_FREELLM_URL
+  delete process.env.TALOS_API_FREELLM_URL
   await assert.rejects(claude().discover('freellm', new AbortController().signal), /PROVIDER_UNCONFIGURED/)
   await core.register(config)
   const chunks: string[] = []
@@ -63,7 +63,7 @@ test('ACP requires a named operator profile and a fixed absolute command', t => 
   fixture(t)
   assert.throws(() => localCommand('../../file'), /UNSUPPORTED_PROVIDER/)
   for (const args of [['cmd'], [process.execPath, '--yolo'], [process.execPath, 1]]) {
-    process.env.HEPHAESTUS_ACP_TEST = JSON.stringify(args)
+    process.env.TALOS_ACP_TEST = JSON.stringify(args)
     assert.throws(() => localCommand('test'), /INVALID_CONFIG/)
   }
 })
@@ -102,11 +102,11 @@ async function api(t: TestContext, handler: RequestListener, free = false) {
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   const url = 'http://127.0.0.1:' + address.port + '/v1'
-  process.env.HEPHAESTUS_API_DEMO_URL = url
-  process.env.HEPHAESTUS_API_DEMO_EFFORTS = '{"demo":["high"]}'
-  process.env.HEPHAESTUS_API_FREELLM_URL = url
-  delete process.env.HEPHAESTUS_API_FREELLM_KEY
-  delete process.env.HEPHAESTUS_API_FREELLM_EFFORTS
+  process.env.TALOS_API_DEMO_URL = url
+  process.env.TALOS_API_DEMO_EFFORTS = '{"demo":["high"]}'
+  process.env.TALOS_API_FREELLM_URL = url
+  delete process.env.TALOS_API_FREELLM_KEY
+  delete process.env.TALOS_API_FREELLM_EFFORTS
   return core
 }
 

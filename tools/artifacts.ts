@@ -7,7 +7,7 @@ export function releaseName(version: string) {
   if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-rc\.[1-9]\d*)?$/.test(version)) {
     throw Error('Expected a stable or release candidate version.')
   }
-  return 'hephaestus-' + version
+  return 'talos-' + version
 }
 
 export function checksums(name: string, archive: Buffer, inventory: Buffer) {

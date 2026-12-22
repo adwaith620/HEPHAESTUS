@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { protectReply } from '../privacy.ts'
 import { bounded } from '../registry.ts'
 import { routedModel } from './endpoints.ts'
@@ -18,7 +19,7 @@ export function endpoint(raw: string | undefined, key?: string): Endpoint {
 
 function profileName(provider: string) {
   if (!/^[a-z][a-z0-9_]{0,47}$/.test(provider)) throw new Fault('UNSUPPORTED_PROVIDER')
-  return 'HEPHAESTUS_API_' + provider.toUpperCase()
+  return 'TALOS_API_' + provider.toUpperCase()
 }
 
 export function effortMap(raw?: string) {
@@ -31,8 +32,8 @@ export function effortMap(raw?: string) {
 function profile(provider: string): Endpoint {
   const prefix = profileName(provider)
   return {
-    ...endpoint(process.env[prefix + '_URL'], process.env[prefix + '_KEY']),
-    efforts: effortMap(process.env[prefix + '_EFFORTS']),
+    ...endpoint(env[prefix + '_URL'], env[prefix + '_KEY']),
+    efforts: effortMap(env[prefix + '_EFFORTS']),
   }
 }
 

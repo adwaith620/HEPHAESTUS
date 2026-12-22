@@ -4,7 +4,7 @@ Start with the [operator declaration](PROVIDER_COMPLIANCE.md), [current matrix](
 
 ## Choose and register
 
-For managed Ollama, configure the [local model profile](ecosystem.md#hephaestus-managed-inference). Copy [local.json](../examples/local.json), replace MODEL_ID with the exact ID and check it before registration.
+For managed Ollama, configure the [local model profile](ecosystem.md#talos-managed-inference). Copy [local.json](../examples/local.json), replace MODEL_ID with the exact ID and check it before registration.
 
 ```sh
 node src/cli.ts capabilities managed ollama
@@ -16,7 +16,7 @@ Use the launcher for secrets and paths. Agent files contain handles and settings
 
 ## Claude Code
 
-For direct API billing only, review [Anthropic's terms and CLI rules](PROVIDER_COMPLIANCE.md#evidence-and-limits), the user settings, hooks and installed binary. Use a trusted native profile without gateway, cloud overrides or external credential helpers. Set ANTHROPIC_API_KEY in a private launcher, with no ANTHROPIC_AUTH_TOKEN or ANTHROPIC_BASE_URL. Set HEPHAESTUS_CLAUDE_MODELS to a JSON map of eligible Claude IDs to supported efforts, using [] if unsupported. Declare claude/configured/apiKey/single. Check `node src/cli.ts capabilities claude configured`. Registration checks the executable and configured model list. Only a turn exercises authentication and checks native reports. The bridge requests Read, Glob and Grep. Native defaults and OS permissions still matter.
+For direct API billing only, review [Anthropic's terms and CLI rules](PROVIDER_COMPLIANCE.md#evidence-and-limits), the user settings, hooks and installed binary. Use a trusted native profile without gateway, cloud overrides or external credential helpers. Set ANTHROPIC_API_KEY in a private launcher, with no ANTHROPIC_AUTH_TOKEN or ANTHROPIC_BASE_URL. Set TALOS_CLAUDE_MODELS to a JSON map of eligible Claude IDs to supported efforts, using [] if unsupported. Declare claude/configured/apiKey/single. Check `node src/cli.ts capabilities claude configured`. Registration checks the executable and configured model list. Only a turn exercises authentication and checks native reports. The bridge requests Read, Glob and Grep. Native defaults and OS permissions still matter.
 
 ## ACP and gateway restrictions
 
@@ -24,11 +24,11 @@ For direct API billing only, review [Anthropic's terms and CLI rules](PROVIDER_C
 
 ## Stateless API profiles
 
-The existing openai-compatible adapter accepts only openai, ollama or lmstudio, with the same fixed origins as [managed inference](ecosystem.md#hephaestus-managed-inference). Set HEPHAESTUS_API_OLLAMA_URL to http://127.0.0.1:11434/v1 or substitute the appropriate suffix and fixed URL. Only OpenAI accepts and requires a dedicated HEPHAESTUS_API_OPENAI_KEY. Use HEPHAESTUS_API_OLLAMA_EFFORTS or equivalent only with a documented JSON model-to-efforts map. Declare openai-compatible/ollama/local/single or the corresponding route. This path requires GET /models, streams text and has no tools or session continuity. Use managed for consultation. Previous custom aliases require a separately reviewed registration. No automatic conversion or credential reuse.
+The existing openai-compatible adapter accepts only openai, ollama or lmstudio, with the same fixed origins as [managed inference](ecosystem.md#talos-managed-inference). Set TALOS_API_OLLAMA_URL to http://127.0.0.1:11434/v1 or substitute the appropriate suffix and fixed URL. Only OpenAI accepts and requires a dedicated TALOS_API_OPENAI_KEY. Use TALOS_API_OLLAMA_EFFORTS or equivalent only with a documented JSON model-to-efforts map. Declare openai-compatible/ollama/local/single or the corresponding route. This path requires GET /models, streams text and has no tools or session continuity. Use managed for consultation. Previous custom aliases require a separately reviewed registration. No automatic conversion or credential reuse.
 
 ## Opt-in live verification
 
-These commands send real prompts, may use quota and retain history in native profiles. Use a trusted shell and only eligible accounts. Run `npm run test:providers:live` with one HEPHAESTUS_LIVE value below. Set LIVE_PREFIX_MODEL and optionally LIVE_PREFIX_EFFORT using the indicated prefix in place of PREFIX. LIVE_RESUME=yes adds a recall check where supported.
+These commands send real prompts, may use quota and retain history in native profiles. Use a trusted shell and only eligible accounts. Run `npm run test:providers:live` with one TALOS_LIVE value below. Set LIVE_PREFIX_MODEL and optionally LIVE_PREFIX_EFFORT using the indicated prefix in place of PREFIX. LIVE_RESUME=yes adds a recall check where supported.
 
 | Value | Prefix | Provider |
 | --- | --- | --- |
@@ -56,6 +56,6 @@ Windows live tests on 15–16 December 2026 used Node 26.4.0, disposable working
 | FreeLLMAPI profile | gemini-3.5-flash | Streaming Chat Completions passed |
 | Generic OpenAI-compatible profile | gemini-3.5-flash | Separate request to the same FreeLLMAPI endpoint passed |
 
-The gateway also returned a provider-qualified ID for a direct gpt-oss-20b request. Hephaestus rejected that mismatch. A later Hermes run with gpt-oss-20b failed and the gateway subsequently marked the route exhausted. The Hermes Gemini run encountered upstream 503 and 429 errors before the native harness returned a reply. The bridge does not switch accounts or models. Native retries and upstream routing remain outside its control.
+The gateway also returned a provider-qualified ID for a direct gpt-oss-20b request. TALOS rejected that mismatch. A later Hermes run with gpt-oss-20b failed and the gateway subsequently marked the route exhausted. The Hermes Gemini run encountered upstream 503 and 429 errors before the native harness returned a reply. The bridge does not switch accounts or models. Native retries and upstream routing remain outside its control.
 
 These tests cover the local harnesses and gateway. They establish neither first-party Anthropic or OpenAI inference nor independent proof of upstream model identity, reasoning effort or performance. Offline tests cover permission denial, cancellation, model and effort mismatches, session behavior, quota handling, HTTP redirects, fragmented streams and malformed responses.

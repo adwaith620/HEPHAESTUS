@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,9 +11,9 @@ import { codex } from '../src/native/codex.ts'
 import { antigravity } from '../src/native/antigravity.ts'
 
 // Explicit opt-in only. Never included in the offline test glob.
-const target = process.env.HEPHAESTUS_LIVE
+const target = env.TALOS_LIVE
 if (!['codex', 'antigravity', 'both'].includes(target ?? '')) {
-  throw new Error('Select HEPHAESTUS_LIVE=codex, antigravity or both. This consumes provider quota.')
+  throw new Error('Select TALOS_LIVE=codex, antigravity or both. This consumes provider quota.')
 }
 
 for (const [adapter, provider] of [[codex(), 'openai'], [antigravity(), 'google']] as const) {
@@ -23,8 +24,8 @@ for (const [adapter, provider] of [[codex(), 'openai'], [antigravity(), 'google'
     const effort = process.env[prefix + '_EFFORT']
     assert.ok(model && effort, 'Set ' + prefix + '_MODEL and ' + prefix + '_EFFORT')
     const cwd = process.cwd()
-    const dir = mkdtempSync(join(tmpdir(), 'hephaestus-live-'))
-    const state = mkdtempSync(join(tmpdir(), 'hephaestus-state-'))
+    const dir = mkdtempSync(join(tmpdir(), 'talos-live-'))
+    const state = mkdtempSync(join(tmpdir(), 'talos-state-'))
     const database = join(state, 'live.sqlite')
     let store = new Store(database)
     process.chdir(dir)

@@ -20,7 +20,7 @@ async function sample(count: number, op: () => unknown) {
   return { count, medianMs: at(.5), p95Ms: at(.95), maxMs: at(1) }
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'hephaestus-bench-'))
+const dir = mkdtempSync(join(tmpdir(), 'talos-bench-'))
 const store = new Store(join(dir, 'bench.sqlite'))
 try {
   const core = new Core(store, [mock])

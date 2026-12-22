@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import { authorize } from '../src/policy.ts'
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -9,22 +10,22 @@ import { Fault, safeCode, type Response, type Selection } from '../src/contract.
 import { codex } from '../src/native/codex.ts'
 import { antigravity } from '../src/native/antigravity.ts'
 
-const target = process.env.HEPHAESTUS_LIVE
+const target = env.TALOS_LIVE
 const pairs = Number(process.env.LIVE_PAIRS ?? 2)
 if (!['codex', 'antigravity', 'both'].includes(target ?? '') || !Number.isInteger(pairs) || pairs < 1 || pairs > 10) {
-  throw Error('Select HEPHAESTUS_LIVE and 1–10 LIVE_PAIRS. Each pair consumes two native turns.')
+  throw Error('Select TALOS_LIVE and 1–10 LIVE_PAIRS. Each pair consumes two native turns.')
 }
 const previous = process.cwd()
-const dir = mkdtempSync(join(tmpdir(), 'heph-pair-'))
-const state = mkdtempSync(join(tmpdir(), 'heph-state-'))
+const dir = mkdtempSync(join(tmpdir(), 'talos-pair-'))
+const state = mkdtempSync(join(tmpdir(), 'talos-state-'))
 const store = new Store(join(state, 'core.sqlite'))
 try {
   process.chdir(dir)
   for (const [adapter, provider] of [[codex(), 'openai'], [antigravity(), 'google']] as const) {
     if (target !== 'both' && target !== adapter.key) continue
     const prefix = 'LIVE_' + adapter.key.toUpperCase()
-    const model = process.env[prefix + '_MODEL']
-    const effort = process.env[prefix + '_EFFORT']
+    const model = env[prefix + '_MODEL']
+    const effort = env[prefix + '_EFFORT']
     if (!model || !effort) throw Error('Provide explicit model and effort for ' + adapter.key)
     const core = new Core(store, [adapter])
     const agent = await core.register({ name: adapter.key, adapter: adapter.key, provider, model, effort })

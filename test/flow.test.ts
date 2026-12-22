@@ -275,7 +275,7 @@ test('a dead workflow owner is reconciled without silently replaying a step', t 
 
 test('CLI runs and reopens a workflow after an additive schema migration', t => {
   const home = scratch(t)
-  const env = { ...process.env, HEPHAESTUS_HOME: home, HEPHAESTUS_VAULT: '' }
+  const env = { ...process.env, TALOS_HOME: home, TALOS_VAULT: '' }
   const cli = (...args: string[]) => {
     const child = spawnSync(process.execPath, ['src/cli.ts', ...args], { env, encoding: 'utf8', timeout: 15000 })
     assert.equal(child.status, 0, child.stderr)

@@ -1,26 +1,31 @@
+import { env } from './config.ts'
 import { createHash } from 'node:crypto'
-import { createReadStream, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createReadStream, renameSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { Fault } from './contract.ts'
 import { databaseFiles } from './privacy.ts'
-import { readText, VaultFiles } from './brain/files.ts'
-import { decode, fingerprint, markdown, type Revision } from './brain/model.ts'
+import { readText, VaultFiles, notesDirectory } from './brain/files.ts'
+import { decode, fingerprint, recordedText, type Revision } from './brain/model.ts'
 import { resolveNative } from './native/process.ts'
 import { repository, version } from './version.ts'
+import { workspace } from './flow/model.ts'
 import { checkSchema } from './schema.ts'
 
 const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false })
 
 export function defaultHome(root: string) {
-  const scoped = join(root, '.adwaith620-hephaestus')
-  const legacy = join(root, '.hephaestus')
-  const prior = exists(legacy)
-  if (prior?.isSymbolicLink()) throw new Fault('UNSAFE_PATH')
-  if (!prior?.isDirectory() || !exists(join(legacy, 'core.sqlite'))) return scoped
-  if (exists(scoped)) throw new Fault('AMBIGUOUS_HOME')
+  const scoped = join(root, '.adwaith620-talos')
+  const found = ['.adwaith620-hephaestus', '.hephaestus'].map(name => join(root,name)).filter(path => {
+    const prior = exists(path)
+    if (prior?.isSymbolicLink()) throw new Fault('UNSAFE_PATH')
+    return prior?.isDirectory() && exists(join(path, 'core.sqlite'))
+  })
+  const legacy = found[0]
+  if (!legacy) return scoped
+  if (found.length > 1 || exists(scoped)) throw new Fault('AMBIGUOUS_HOME')
   // Never initialize or migrate an unidentified legacy installation.
   const file = join(legacy, 'core.sqlite')
   databaseFiles(file)
@@ -32,7 +37,7 @@ export function defaultHome(root: string) {
   return legacy
 }
 
-export const stateHome = () => process.env.HEPHAESTUS_HOME ?? defaultHome(homedir())
+export const stateHome = () => env.TALOS_HOME ?? defaultHome(homedir())
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const format = z.strictObject({
@@ -92,7 +97,7 @@ function notes(ledger: string, files: VaultFiles, restore: boolean) {
     function checkHead(entry: Revision) {
       const path = files.path(entry.id)
       if (restore && entry.note) {
-        const body = markdown(entry.id, entry.revision, entry.note)!
+        const body = recordedText(entry)!
         writeFileSync(path, body, { mode: 0o600, flag: 'wx', flush: true })
       }
       if (fingerprint(readText(path)) !== entry.hash) throw new Fault('MEMORY_CONFLICT')
@@ -122,7 +127,12 @@ function notes(ledger: string, files: VaultFiles, restore: boolean) {
 export async function backup(home: string, target: string, vault?: string) {
   directory(home)
   const local = join(home, 'StudioVault')
-  const root = vault || (exists(local) ? local : undefined)
+  const selected = vault || inspect(join(home,'core.sqlite'),db=>{
+    if(!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='studio'").get())return
+    const row=db.prepare("SELECT data FROM studio WHERE workspace=? AND name='vault-path'").get(workspace())
+    return row?z.string().parse(JSON.parse(String(row.data))):undefined
+  })
+  const root = selected || (exists(local) ? local : undefined)
   fresh(target)
   const core = join(target, 'core.sqlite')
   snapshot(join(home, 'core.sqlite'), core)
@@ -130,8 +140,8 @@ export async function backup(home: string, target: string, vault?: string) {
   let count = 0
   if (root) {
     directory(root)
-    directory(join(root, 'Hephaestus'))
-    directory(join(root, 'Hephaestus', '.history'))
+    directory(notesDirectory(root))
+    directory(join(notesDirectory(root), '.history'))
     const files = new VaultFiles(root)
     snapshot(files.ledger, ledger, true)
     count = notes(ledger, files, false)
@@ -165,7 +175,22 @@ export async function restore(source: string, home: string) {
     count = notes(files.ledger, files, true)
   }
   // Write the core last. Normal startup performs any compatible schema migration.
-  snapshot(core, join(home, 'core.sqlite'))
+  const staged = join(home, 'restore.pending.sqlite')
+  snapshot(core, staged)
+  // A restored registry must not silently resume writes to the original vault.
+  const restored = new DatabaseSync(staged)
+  try {
+    restored.exec('PRAGMA trusted_schema=OFF')
+    if (restored.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='studio'").get()) {
+      restored.exec(`BEGIN IMMEDIATE;
+        UPDATE studio SET data=json_set(data,'$.enabled',json('false')) WHERE workspace='projects';
+        INSERT OR REPLACE INTO studio(workspace,name,data)
+          SELECT workspace,'restored-vault-path',data FROM studio WHERE name='vault-path';
+        DELETE FROM studio WHERE workspace LIKE 'tracking:%' OR name='vault-path' OR (workspace LIKE 'accounts:%' AND name LIKE 'routing:%');
+        COMMIT;`)
+    }
+  } finally { restored.close() }
+  renameSync(staged, join(home, 'core.sqlite'))
   return { restored: true, vault: !!manifest.ledger, notes: count }
 }
 
@@ -180,5 +205,5 @@ export function doctor() {
     catch { return [name, false] }
   })
   return { repository, version, node: process.version, platform: process.platform, arch: process.arch,
-    schema, vaultConfigured: !!process.env.HEPHAESTUS_VAULT, binariesFound: Object.fromEntries(binaries) }
+    schema, vaultConfigured: !!env.TALOS_VAULT, binariesFound: Object.fromEntries(binaries) }
 }

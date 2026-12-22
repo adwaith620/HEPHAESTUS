@@ -11,7 +11,7 @@ import { authorize } from '../src/policy.ts'
 
 test('OpenCode local preset binds one explicit loopback model, denies tools and rejects other routes', (t) => {
   const saved = process.env
-  const dir = mkdtempSync(join(tmpdir(), 'heph-local-'))
+  const dir = mkdtempSync(join(tmpdir(), 'talos-local-'))
   t.after(() => {
     process.env = saved
     rmSync(dir, { recursive: true, force: true })
@@ -20,11 +20,11 @@ test('OpenCode local preset binds one explicit loopback model, denies tools and 
   const launch = { url, models: { small: [] } }
   process.env = {
     ...saved,
-    HEPHAESTUS_OPENCODE_LOCAL_HOME: dir,
-    HEPHAESTUS_PERMITS: 'opencode/llamacpp/local/single',
-    HEPHAESTUS_MANAGED_LLAMACPP: JSON.stringify(launch),
+    TALOS_OPENCODE_LOCAL_HOME: dir,
+    TALOS_PERMITS: 'opencode/llamacpp/local/single',
+    TALOS_MANAGED_LLAMACPP: JSON.stringify(launch),
   }
-  delete process.env.HEPHAESTUS_MANAGED_LLAMACPP_KEY
+  delete process.env.TALOS_MANAGED_LLAMACPP_KEY
   const env = localOpenCodeEnvironment()
   const cfg = JSON.parse(env.OPENCODE_CONFIG_CONTENT)
   assert.deepEqual(cfg.enabled_providers, ['llamacpp'])
@@ -40,12 +40,12 @@ test('OpenCode local preset binds one explicit loopback model, denies tools and 
     assert.throws(() => authorize('opencode', 'llamacpp', 'single', id), /PENDING_REVIEW/)
   }
   for (const models of [{ small: ['high'] }, { small: [], large: [] }]) {
-    process.env.HEPHAESTUS_MANAGED_LLAMACPP = JSON.stringify({ url, models })
+    process.env.TALOS_MANAGED_LLAMACPP = JSON.stringify({ url, models })
     assert.throws(() => localOpenCodeEnvironment(), /INVALID_CONFIG/)
   }
-  process.env.HEPHAESTUS_MANAGED_LLAMACPP = JSON.stringify({ ...launch, url: 'https://inference.example.org/v1' })
+  process.env.TALOS_MANAGED_LLAMACPP = JSON.stringify({ ...launch, url: 'https://inference.example.org/v1' })
   assert.throws(() => localOpenCodeEnvironment(), /INVALID_ENDPOINT/)
-  process.env.HEPHAESTUS_OPENCODE_LOCAL_HOME = '.'
+  process.env.TALOS_OPENCODE_LOCAL_HOME = '.'
   assert.throws(() => localOpenCodeEnvironment(), /UNSAFE_PATH/)
 })
 
@@ -68,7 +68,7 @@ test('registry rejects incompatible versions and drops executable data and unsaf
 test('custom peer requires a reviewed binary, exact arguments and matching digest', (t) => {
   const old = process.env
   const dir = mkdtempSync(join(tmpdir(), 'peer-'))
-  const file = join(dir, process.platform === 'win32' ? 'heph-peer.exe' : 'heph-peer')
+  const file = join(dir, process.platform === 'win32' ? 'talos-peer.exe' : 'talos-peer')
   t.after(() => {
     process.env = old
     rmSync(dir, { recursive: true, force: true })
@@ -76,13 +76,13 @@ test('custom peer requires a reviewed binary, exact arguments and matching diges
   writeFileSync(file, 'sample')
   process.env = {
     ...old,
-    HEPHAESTUS_ACP_CUSTOM_ID: 'heph-peer',
-    HEPHAESTUS_ACP_CUSTOM: JSON.stringify([file, 'acp']),
-    HEPHAESTUS_ACP_CUSTOM_SHA256: createHash('sha256').update('sample').digest('hex'),
+    TALOS_ACP_CUSTOM_ID: 'talos-peer',
+    TALOS_ACP_CUSTOM: JSON.stringify([file, 'acp']),
+    TALOS_ACP_CUSTOM_SHA256: createHash('sha256').update('sample').digest('hex'),
   }
-  assert.equal(localCommand('custom').identity, 'heph-peer')
+  assert.equal(localCommand('custom').identity, 'talos-peer')
   writeFileSync(file, 'changed')
   assert.throws(() => localCommand('custom'), /INTEGRITY_FAILED/)
-  process.env.HEPHAESTUS_ACP_CUSTOM = JSON.stringify([file, '--yolo'])
+  process.env.TALOS_ACP_CUSTOM = JSON.stringify([file, '--yolo'])
   assert.throws(() => localCommand('custom'), /INVALID_CONFIG/)
 })

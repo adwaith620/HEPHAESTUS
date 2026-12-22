@@ -19,7 +19,7 @@ const example = { name: 'Test', adapter: 'mock', model: 'mock-v1', provider: 'of
 const note = { category: 'decision', scope: 'private', body: 'Review content' }
 
 function fixture(t: TestContext) {
-  const parent = mkdtempSync(join(tmpdir(), 'heph-release-'))
+  const parent = mkdtempSync(join(tmpdir(), 'talos-release-'))
   t.after(() => rmSync(parent, { recursive: true, force: true, maxRetries: 3 }))
   const home = join(parent, 'first home')
   const vault = join(home, 'StudioVault')
@@ -30,7 +30,7 @@ function fixture(t: TestContext) {
 
 test('new state is scoped, legacy state stays accessible and competing homes require a choice', t => {
   const { home } = fixture(t)
-  const scoped = join(home, '.adwaith620-hephaestus')
+  const scoped = join(home, '.adwaith620-talos')
   const legacy = join(home, '.hephaestus')
   assert.equal(defaultHome(home), scoped)
   mkdirSync(legacy)
@@ -66,7 +66,7 @@ test('a foreign version-one ledger is rejected before note operations or snapsho
   const { home, vault, file, dest } = fixture(t)
   new Store(file).close()
   new Vault(vault).close()
-  const ledger = join(vault, 'Hephaestus', '.history', 'revisions.sqlite')
+  const ledger = join(vault, 'TALOS', '.history', 'revisions.sqlite')
   const db = new DatabaseSync(ledger)
   db.exec('ALTER TABLE revisions RENAME COLUMN entry TO unrelated')
   db.close()
@@ -100,8 +100,8 @@ test('backup and restore recover exact history, reports, settings and approved M
   } finally { copy.close() }
   const path = join(next, 'StudioVault')
   assert.equal(existsSync(join(path, 'other.md')), false)
-  assert.equal(existsSync(join(path, 'Hephaestus', 'two.md')), false)
-  assert.equal(readFileSync(join(path, 'Hephaestus', 'one.md'), 'utf8'), readFileSync(join(vault, 'Hephaestus', 'one.md'), 'utf8'))
+  assert.equal(existsSync(join(path, 'TALOS', 'two.md')), false)
+  assert.equal(readFileSync(join(path, 'TALOS', 'one.md'), 'utf8'), readFileSync(join(vault, 'TALOS', 'one.md'), 'utf8'))
   const restored = new Vault(path)
   try { assert.equal(restored.history('two').length, 2) } finally { restored.close() }
 })
@@ -137,12 +137,12 @@ test('backup verifies older revisions and accepts an explicitly adopted edit', a
   const brain = new Vault(vault)
   try {
     await brain.change({ action: 'put', id: 'one', note }, async () => true)
-    appendFileSync(join(vault, 'Hephaestus', 'one.md'), 'edited')
+    appendFileSync(join(vault, 'TALOS', 'one.md'), 'edited')
     await brain.change({ action: 'adopt', id: 'one' }, async () => true)
     await brain.change({ action: 'rollback', id: 'one', target: 1 }, async () => true)
   } finally { brain.close() }
   assert.equal((await backup(home, dest)).notes, 1)
-  const db = new DatabaseSync(join(vault, 'Hephaestus', '.history', 'revisions.sqlite'))
+  const db = new DatabaseSync(join(vault, 'TALOS', '.history', 'revisions.sqlite'))
   try { db.exec("UPDATE revisions SET entry='{}' WHERE version=1") } finally { db.close() }
   await assert.rejects(backup(home, next), /BACKUP_INVALID/)
   assert.equal(existsSync(join(next, 'manifest.json')), false)
@@ -158,7 +158,7 @@ test('backup refuses unreviewed edits and restore refuses a changed database', a
   appendFileSync(join(dest, 'core.sqlite'), 'changed')
   await assert.rejects(restore(dest, next), /BACKUP_INVALID/)
   assert.equal(existsSync(next), false)
-  appendFileSync(join(vault, 'Hephaestus', 'example.md'), 'external edit')
+  appendFileSync(join(vault, 'TALOS', 'example.md'), 'external edit')
   await assert.rejects(backup(home, next), /MEMORY_CONFLICT/)
   assert.equal(existsSync(join(next, 'manifest.json')), false)
 })
@@ -229,11 +229,11 @@ test('older notes caught by new credential rules remain correctable but unavaila
   t.after(() => store.close())
   const agent = await new Core(store, [mock]).register(example)
   const brain = new Vault(vault)
-  const db = new DatabaseSync(join(vault, 'Hephaestus', '.history', 'revisions.sqlite'))
+  const db = new DatabaseSync(join(vault, 'TALOS', '.history', 'revisions.sqlite'))
   try {
     const legacy = { category: 'decision', scope: 'global', body: 'npm_' + 'x'.repeat(24) } as const
     const file = markdown('one', 1, legacy)!
-    writeFileSync(join(vault, 'Hephaestus', 'one.md'), file)
+    writeFileSync(join(vault, 'TALOS', 'one.md'), file)
     db.prepare('INSERT INTO revisions VALUES (?,?,?,0)').run('one', 1, JSON.stringify({
       id: 'one', revision: 1, note: legacy, at: new Date().toISOString(), action: 'put', target: null,
       previous: null, actor: 'local-user', authorization: digest('test'), hash: digest(file),

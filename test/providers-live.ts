@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -21,8 +22,8 @@ const targets = [
   ['managed', managed(), process.env.LIVE_API_PROFILE, 'API'],
   ['compatible', compatible(), process.env.LIVE_API_PROFILE, 'API'],
 ] as const
-const selected = targets.filter(([name]) => name === process.env.HEPHAESTUS_LIVE)
-if (!selected.length) throw new Error('Select one live target in HEPHAESTUS_LIVE. This consumes quota.')
+const selected = targets.filter(([name]) => name === env.TALOS_LIVE)
+if (!selected.length) throw new Error('Select one live target in TALOS_LIVE. This consumes quota.')
 
 for (const [name, adapter, provider, prefix] of selected) {
   test(name + ' live discovery, dispatch, exact reply and model report', async (t) => {
@@ -30,7 +31,7 @@ for (const [name, adapter, provider, prefix] of selected) {
     const effort = process.env['LIVE_' + prefix + '_EFFORT']
     assert.ok(model && provider, 'Set the live model and profile explicitly')
     const cwd = process.cwd()
-    const dir = mkdtempSync(join(tmpdir(), 'hephaestus-providers-'))
+    const dir = mkdtempSync(join(tmpdir(), 'talos-providers-'))
     const store = new Store(':memory:')
     process.chdir(dir)
     t.after(() => {

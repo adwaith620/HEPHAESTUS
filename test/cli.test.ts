@@ -9,9 +9,9 @@ import { promisify } from 'node:util'
 import { Store } from '../src/store.ts'
 
 function sandbox(t: TestContext) {
-  const home = mkdtempSync(join(tmpdir(), 'hephaestus-test-'))
+  const home = mkdtempSync(join(tmpdir(), 'talos-test-'))
   t.after(() => rmSync(home, { recursive: true, force: true }))
-  const env = { ...process.env, HEPHAESTUS_HOME: home }
+  const env = { ...process.env, TALOS_HOME: home }
   const db = join(home, 'core.sqlite')
   const call = (...args: string[]) => spawnSync(process.execPath, ['src/cli.ts', ...args], {
     env, encoding: 'utf8', input: 'SENSITIVE_MARKER', timeout: 15000,
@@ -94,7 +94,7 @@ test('recover an exited owner exactly once, without re-execution', t => {
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import { Store } from './src/store.ts'
     import { join } from 'node:path'
-    const store = new Store(join(process.env.HEPHAESTUS_HOME, 'core.sqlite'))
+    const store = new Store(join(process.env.TALOS_HOME, 'core.sqlite'))
     const task = store.enqueue(store.agent('Atlas'))
     store.change(task.id, { state: 'running', configured: task.requested })
     process.exit(9)

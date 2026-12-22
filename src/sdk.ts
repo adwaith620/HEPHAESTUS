@@ -1,3 +1,4 @@
+import { env } from './config.ts'
 // Host SDK v1. Importing TypeScript is a full trust decision. Untrusted code
 // belongs in a separately installed, OS-isolated ACP process.
 import { z } from 'zod'
@@ -30,7 +31,7 @@ export { mock } from './mock.ts'
 export const sdkVersion = 1
 export const extension = z.strictObject({
   sdk: z.literal(1),
-  id: z.string().regex(/^heph-[a-z0-9-]{1,48}$/),
+  id: z.string().regex(/^(?:talos|heph)-[a-z0-9-]{1,48}$/),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   transport: z.literal('acp-stdio'),
   permissions: z.tuple([z.literal('prompt')]),
@@ -47,9 +48,9 @@ export function communityAdapter(input: unknown): Adapter {
   const check = () => {
     if (
       !spec.platforms.some((os) => os === process.platform) ||
-      spec.id !== process.env.HEPHAESTUS_ACP_CUSTOM_ID ||
-      spec.sha256 !== process.env.HEPHAESTUS_ACP_CUSTOM_SHA256 ||
-      spec.version !== process.env.HEPHAESTUS_ACP_CUSTOM_VERSION
+      spec.id !== env.TALOS_ACP_CUSTOM_ID ||
+      spec.sha256 !== env.TALOS_ACP_CUSTOM_SHA256 ||
+      spec.version !== env.TALOS_ACP_CUSTOM_VERSION
     )
       throw new Fault('INTEGRITY_FAILED')
   }

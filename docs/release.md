@@ -1,6 +1,6 @@
 # Installation, recovery and release
 
-This checkout prepares **adwaith620/HEPHAESTUS v0.8.0** for a GitHub source release. Check [published releases](https://github.com/adwaith620/HEPHAESTUS/releases) for available downloads. The [rc.1 archive](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) belongs to its original commit. Use its own verifier for that version. Review [Phase 8 changes](PHASE_8_REPORT.md) and [provider restrictions](PROVIDER_COMPLIANCE.md) before upgrading.
+This working tree contains **TALOS 0.9.0-rc.1**, a local development preview. It has no published Phase 9 package. Follow [TALOS setup and migration](TALOS.md) for this copy. The clone instructions below apply to published code. Check [published releases](https://github.com/adwaith620/HEPHAESTUS/releases) for available downloads. The [rc.1 archive](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) belongs to its original commit. Use its own verifier for that version. Review [Phase 8 changes](PHASE_8_REPORT.md) and [provider restrictions](PROVIDER_COMPLIANCE.md) before upgrading.
 
 ## Install from source
 
@@ -22,18 +22,18 @@ Doctor checks the core database format and integrity if present and reports exec
 
 ## Upgrade and recover
 
-New installations default to `~/.adwaith620-hephaestus`. With no explicit `HEPHAESTUS_HOME`, an existing `~/.hephaestus/core.sqlite` is recognized by its table layout and schema version. No directories move. If the new directory also exists, startup reports `AMBIGUOUS_HOME`. Select one home explicitly. For `INCOMPATIBLE_STORE`, check the application, path and version before opening another copy. Leave unknown files intact.
+New installations default to `~/.adwaith620-talos`. With no explicit `TALOS_HOME` or legacy override, a single existing registry in `~/.adwaith620-hephaestus` or `~/.hephaestus` is recognized by its table layout and schema version. No directories move. If the new directory also exists, startup reports `AMBIGUOUS_HOME`. Select one home explicitly. For `INCOMPATIBLE_STORE`, check the application, path and version before opening another copy. Leave unknown files intact.
 
 1. Keep your prior checkout and state. Install the new code in a separate trusted directory. Stop Studio, native runs, CLI writers, MCP and vault editors before snapshotting. Do not run backup against a live store. A snapshot covers two databases separately.
-2. From the new checkout, point `HEPHAESTUS_HOME` to the existing private absolute state directory. Select your existing vault with `HEPHAESTUS_VAULT`. Otherwise the local StudioVault is included if present. Back up each separately if you use multiple vaults. Review the returned vault flag and note count.
+2. From the new checkout, point `TALOS_HOME` to the existing private absolute state directory. Select your existing vault with `TALOS_VAULT`. Otherwise the saved workspace vault or local StudioVault is included if present. Back up each separately if you use multiple vaults. Review the returned vault flag and note count.
 3. Choose new absolute backup and restore paths under an existing private parent outside all workspaces. The commands refuse existing targets. The following examples use the default home and local StudioVault in a fresh shell. Change the destination names on subsequent runs.
 
 PowerShell
 
 ```powershell
-node src/cli.ts backup "$HOME/heph-snapshot"
-node src/cli.ts restore "$HOME/heph-snapshot" "$HOME/heph-restored"
-$env:HEPHAESTUS_HOME = "$HOME/heph-restored"
+node src/cli.ts backup "$HOME/talos-snapshot"
+node src/cli.ts restore "$HOME/talos-snapshot" "$HOME/talos-restored"
+$env:TALOS_HOME = "$HOME/talos-restored"
 npm.cmd run doctor
 node src/cli.ts agents
 ```
@@ -41,14 +41,14 @@ node src/cli.ts agents
 macOS or Linux
 
 ```sh
-node src/cli.ts backup "$HOME/heph-snapshot"
-node src/cli.ts restore "$HOME/heph-snapshot" "$HOME/heph-restored"
-export HEPHAESTUS_HOME="$HOME/heph-restored"
+node src/cli.ts backup "$HOME/talos-snapshot"
+node src/cli.ts restore "$HOME/talos-snapshot" "$HOME/talos-restored"
+export TALOS_HOME="$HOME/talos-restored"
 npm run doctor
 node src/cli.ts agents
 ```
 
-If a vault was included, select the restored `StudioVault` inside the new home for CLI memory and Studio. Replace any old `HEPHAESTUS_VAULT` value in this shell before starting Studio. Verify `tasks`, `flow list`, `brain history NOTE_ID` and relevant Markdown. Core schema 1 migrates to 2 on normal open. The ledger stays at version 1. Workspace identity uses canonical directory paths, so use the original working directory to inspect workspace-scoped UI history. Review native account and reader grants separately.
+Restore stages the database before activation, disables tracked projects, removes tool routing grants and parks saved external vault paths. Reconnect the intended vault, audit reader lists, re-enable tracking, clear and refresh discovery and pair clients again. Restore launcher settings and credentials separately. If a vault was included, select the restored `StudioVault` inside the new home for CLI memory and Studio. Replace any old `TALOS_VAULT` value in this shell before starting Studio. Verify `tasks`, `flow list`, `brain history NOTE_ID` and relevant Markdown. Core schema 1 migrates to 2 on normal open. The ledger stays at version 1. Workspace identity uses canonical directory paths, so use the original working directory to inspect workspace-scoped UI history. Review native account and reader grants separately.
 
 Backups use SQLite [VACUUM INTO](https://www.sqlite.org/lang_vacuum.html) and a final manifest with SHA-256 hashes. Restore checks hashes and database integrity and reconstructs approved Markdown from the revision ledger. Forgotten history remains in that ledger. Back up unrelated Obsidian files, plugins, native sessions and provider configuration separately. Keep snapshots encrypted or access-controlled. Hashes detect corruption only. Never restore an untrusted directory.
 
@@ -56,7 +56,7 @@ If a snapshot fails, discard the incomplete destination after review and choose 
 
 ## Verify source artifacts
 
-Use an independently trusted, clean checkout at the exact release commit. Install with `npm run setup`. Save all three matching hephaestus-VERSION files in a separate private directory. Run `npm run release:verify -- "/absolute/path/to/downloads"` before extracting anything. With no argument the command reads `dist`. Use ordinary local files with a single link. The limits are 64 MiB for compressed source, 4 MiB for inventory and 1 KiB for the checksum file.
+Use an independently trusted, clean checkout at the exact release commit. Install with `npm run setup`. Save all three matching talos-VERSION files in a separate private directory. Run `npm run release:verify -- "/absolute/path/to/downloads"` before extracting anything. With no argument the command reads `dist`. Use ordinary local files with a single link. The limits are 64 MiB for compressed source, 4 MiB for inventory and 1 KiB for the checksum file.
 
 Verification checks the SHA-256 file, rebuilds the inventory from the repository identity, commit and lockfile, and compares the decompressed source byte for byte with Git's tar output. Check Git versions and export settings if this differs. Prepare and rehearse replace local artifacts in `dist` for this version. Keep downloads separate. The trusted commit is the reference point. A self-consistent checksum file alone does not authenticate the publisher. Keep the original downloads and investigate any discrepancy before using the archive.
 
@@ -69,6 +69,8 @@ Verification checks the SHA-256 file, rebuilds the inventory from the repository
 * Keep the npm package private. No command uploads, signs, tags or publishes artifacts. Record the source commit and all platform results. Obtain explicit release approval before distribution.
 
 ## Scope of v0.8.0
+
+The following historical evidence applies only to that build.
 
 The stable target is a single-operator local source installation from [this repository](https://github.com/adwaith620/HEPHAESTUS). It covers Core, Studio, explicit Markdown memory, workflow orchestration, the offline adapter and the policy checks for integrations. See the [distribution decision](audit.md#naming-and-release-decision) and [provider matrix](matrix.md). Native executables, models, API entitlements and npm distribution are outside this package.
 

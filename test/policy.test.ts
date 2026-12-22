@@ -24,7 +24,7 @@ test('policy validates version, expiration, mode, authentication and suspended p
 
 test('operator declarations narrow a route and cannot authorize unreviewed paths', (t) => {
   const old = process.env
-  process.env = { ...old, HEPHAESTUS_PERMITS: 'codex/openai/chatgpt/single,acp/opencode/native/single' }
+  process.env = { ...old, TALOS_PERMITS: 'codex/openai/chatgpt/single,acp/opencode/native/single' }
   t.after(() => {
     process.env = old
   })
@@ -32,7 +32,7 @@ test('operator declarations narrow a route and cannot authorize unreviewed paths
   assert.throws(() => authorize('codex', 'openai', 'workflow'), /PERMIT_REQUIRED/)
   assert.throws(() => authorize('acp', 'opencode'), /PENDING_REVIEW/)
   assert.throws(() => authorize('unknown', 'custom'), /PENDING_REVIEW/)
-  process.env.HEPHAESTUS_PERMITS += ',codex/openai/apiKey/single'
+  process.env.TALOS_PERMITS += ',codex/openai/apiKey/single'
   assert.throws(() => authorize('codex', 'openai'), /PERMIT_REQUIRED/)
 })
 
@@ -77,24 +77,24 @@ test('stateless profiles reject origin changes, local credentials and cloud rout
   const old = process.env
   process.env = {
     ...old,
-    HEPHAESTUS_PERMITS: 'openai-compatible/ollama/local/single,openai-compatible/openai/apiKey/single',
-    HEPHAESTUS_API_OLLAMA_URL: 'http://127.0.0.1:11434/v1/',
-    HEPHAESTUS_API_OPENAI_URL: 'https://api.openai.com.example/v1',
+    TALOS_PERMITS: 'openai-compatible/ollama/local/single,openai-compatible/openai/apiKey/single',
+    TALOS_API_OLLAMA_URL: 'http://127.0.0.1:11434/v1/',
+    TALOS_API_OPENAI_URL: 'https://api.openai.com.example/v1',
   }
-  delete process.env.HEPHAESTUS_API_OLLAMA_KEY
+  delete process.env.TALOS_API_OLLAMA_KEY
   t.after(() => {
     process.env = old
   })
   assert.equal(authorize('openai-compatible', 'ollama').auth, 'local')
   assert.throws(() => authorize('openai-compatible', 'openai'), /INVALID_ENDPOINT/)
   assert.throws(() => authorize('openai-compatible', 'ollama', 'single', 'test:cloud'), /PENDING_REVIEW/)
-  process.env.HEPHAESTUS_API_OLLAMA_KEY = 'value'
+  process.env.TALOS_API_OLLAMA_KEY = 'value'
   assert.throws(() => authorize('openai-compatible', 'ollama'), /AUTH_REQUIRED/)
 })
 
 test('a changed Codex billing method cannot inherit a registration or start a workflow', async (t) => {
   const old = process.env
-  process.env = { ...old, HEPHAESTUS_PERMITS: 'codex/openai/chatgpt/single,codex/openai/apiKey/workflow' }
+  process.env = { ...old, TALOS_PERMITS: 'codex/openai/chatgpt/single,codex/openai/apiKey/workflow' }
   const store = new Store(':memory:')
   t.after(() => {
     store.close()
@@ -108,7 +108,7 @@ test('a changed Codex billing method cannot inherit a registration or start a wo
     runFlow(store, [peer], { steps: [{ id: 'a', agent: agent.name, instruction: 'task' }] }),
     /AUTH_REQUIRED/,
   )
-  process.env.HEPHAESTUS_PERMITS = 'codex/openai/apiKey/single'
+  process.env.TALOS_PERMITS = 'codex/openai/apiKey/single'
   assert.equal((await core.run(agent.name, 'task')).task.error, 'AUTH_REQUIRED')
   await assert.rejects(new Core(store, [mock]).discover('mock', 'freellm'), /UNSUPPORTED_PROVIDER/)
 })

@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -11,15 +12,15 @@ import { project } from '../src/brain/model.ts'
 import { codex } from '../src/native/codex.ts'
 import { antigravity } from '../src/native/antigravity.ts'
 
-const target = process.env.HEPHAESTUS_LIVE
+const target = env.TALOS_LIVE
 if (!['codex', 'antigravity', 'both'].includes(target ?? '')) {
-  throw new Error('Select HEPHAESTUS_LIVE=codex, antigravity or both. This consumes provider quota.')
+  throw new Error('Select TALOS_LIVE=codex, antigravity or both. This consumes provider quota.')
 }
 
 test('shared project memory across native harnesses and revisions', async t => {
   const cwd = process.cwd()
-  const workspace = mkdtempSync(join(tmpdir(), 'hephaestus-run-'))
-  const root = mkdtempSync(join(tmpdir(), 'hephaestus-vault-'))
+  const workspace = mkdtempSync(join(tmpdir(), 'talos-run-'))
+  const root = mkdtempSync(join(tmpdir(), 'talos-vault-'))
   const store = new Store(':memory:')
   let vault = new Vault(root)
   process.chdir(workspace)

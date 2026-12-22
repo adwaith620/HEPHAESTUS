@@ -1,6 +1,8 @@
 # Multi-agent workflows
 
-Flow coordinates named agents using a validated dependency graph. Hephaestus owns scheduling, routing, timeouts and completion rules. An agent in the orchestrator role can synthesize results within the graph. No model can add a participant, change the graph or grant itself tools.
+Phase 9 supports optional step requirements such as `"requires":["runtime/sessions"]`. See [capability inventory](TALOS.md#9c--capability-inventory). The operator-selected agent must be eligible at preflight and step start. For tracked projects, handover is separate from regular note retrieval and requires every participant to have a project grant.
+
+Flow coordinates named agents using a validated dependency graph. TALOS owns scheduling, routing, timeouts and completion rules. An agent in the orchestrator role can synthesize results within the graph. No model can add a participant, change the graph or grant itself tools.
 
 ## Run an offline example
 
@@ -52,7 +54,7 @@ Advisor session A       Engine                         Worker session W
 3. The advisor resumes its original native session and returns guidance. The engine binds the response to the question with a correlation UUID. The worker resumes its own original session with the reply. The arrangement can repeat up to the step limit.
 4. A report ends the step. A reviewer receives the supplied criteria and dependency outputs in a fresh session. The reviewer must have a different registered identity from the direct authors and advisors. An independent identity may use the same provider. A rejection fails the step.
 
-The consultation interface is a JSON action at a **native turn boundary**. The logical task remains active through the pause. Hephaestus reopens the native session for each continuation. There is no mid-token interruption or installation of a model-side plugin. A waiting worker releases its native process before the advisor runs, so a concurrency limit of one works.
+The consultation interface is a JSON action at a **native turn boundary**. The logical task remains active through the pause. TALOS reopens the native session for each continuation. There is no mid-token interruption or installation of a model-side plugin. A waiting worker releases its native process before the advisor runs, so a concurrency limit of one works.
 
 | Action | Required fields besides type | Authority |
 | --- | --- | --- |
@@ -77,7 +79,7 @@ Control actions must be single JSON objects. Extra routing fields, Markdown fenc
 | concurrency | 1–4 slots per workflow, default 1. Ready steps run in bounded batches. A parallel plan gives each step a separate empty temporary directory, removed after the step. It does not copy the project. The default sequential mode uses the invocation directory. |
 | timeoutSeconds | Workflow wall-clock limit, default 1800, allowed 1–86400. Native model output and reasoning settings are unchanged. |
 | consensus | Optional list of 2–16 distinct independent root steps with different agents and no advisors. Requires exact output digest agreement before their results can be consumed. Agreement does not prove correctness. |
-| sharedMemory | Off by default. When true, explicitly grant every participant access in HEPHAESTUS_READERS and set HEPHAESTUS_VAULT. Only matching global and current-project notes can enter the team context. |
+| sharedMemory | Off by default. When true, explicitly grant every participant access in TALOS_READERS and set TALOS_VAULT. Only matching global and current-project notes can enter the team context. |
 
 For an orchestrator–worker pipeline, put a planner first, name it in each worker's needs, then join their reports in an orchestrator step. For generator–critic, attach a reviewer to the generator. For independent consensus, choose a set of root step IDs as voters. Role changes are per plan and require no restart.
 
@@ -91,6 +93,6 @@ Workflow reports persist plaintext agent outputs, which may echo prompts, refere
 
 ## Test evidence
 
-`npm run verify` exercises protocol fixtures offline. Check [policy](PROVIDER_COMPLIANCE.md) and declare both single and workflow modes for every participant. Antigravity is restricted to individual sessions. For a five-turn live test, set HEPHAESTUS_LIVE to workflow, LIVE_CODEX_MODEL and LIVE_CODEX_EFFORT for the advisor and reviewer, plus LIVE_WORKER_ADAPTER, LIVE_WORKER_PROVIDER, LIVE_WORKER_MODEL and optionally LIVE_WORKER_EFFORT. Choose a worker with sessions and exact selection reports. For OpenCode with llama.cpp select opencode and llamacpp and a qualified model ID. See [the local setup](ecosystem.md#running-opencode-with-llamacpp). For local inference use managed and llamacpp, ollama or lmstudio. For private servers select managed and custom or private. See [setup](ecosystem.md). These tests may cost money. Run `npm run test:flow:live`. The test creates disposable state, a temporary project and an approved synthetic note. It does not use a personal vault.
+`npm run verify` exercises protocol fixtures offline. Check [policy](PROVIDER_COMPLIANCE.md) and declare both single and workflow modes for every participant. Antigravity is restricted to individual sessions. For a five-turn live test, set TALOS_LIVE to workflow, LIVE_CODEX_MODEL and LIVE_CODEX_EFFORT for the advisor and reviewer, plus LIVE_WORKER_ADAPTER, LIVE_WORKER_PROVIDER, LIVE_WORKER_MODEL and optionally LIVE_WORKER_EFFORT. Choose a worker with sessions and exact selection reports. For OpenCode with llama.cpp select opencode and llamacpp and a qualified model ID. See [the local setup](ecosystem.md#running-opencode-with-llamacpp). For local inference use managed and llamacpp, ollama or lmstudio. For private servers select managed and custom or private. See [setup](ecosystem.md). These tests may cost money. Run `npm run test:flow:live`. The test creates disposable state, a temporary project and an approved synthetic note. It does not use a personal vault.
 
 Historical result before the current restrictions. On Windows on 14 December 2026, five native turns passed using Codex 0.177.4 (gpt-6.3-astra, low) and Antigravity CLI 1.5.30 (gemini-4-hydrogen, low). The worker obtained a random prefix from project memory and requested a second random value available initially only to the advisor. Both original sessions resumed. The worker returned the composite identifier, a separate Codex reviewer accepted it, and the host checked the SHA-256 digest, wrote an inert temporary text artifact and verified its bytes. The test also checked session linkage, stored message order, requested versus reported settings, denied memory deletion and report persistence after reopening SQLite. These checks establish the observed workflow behavior. They do not independently attest to provider inference or autonomous code editing.

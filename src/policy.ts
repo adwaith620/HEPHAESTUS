@@ -1,3 +1,4 @@
+import { env } from './config.ts'
 import { endpoints, routedModel } from './providers/endpoints.ts'
 import { z } from 'zod'
 import { Fault, type Agent } from './contract.ts'
@@ -392,7 +393,7 @@ export function decision(raw: unknown, auth: string, use: Mode, date = new Date(
 // The environment belongs to the trusted launcher. A declaration narrows a reviewed
 // path. It cannot create a rule, change an endpoint or grant an unknown provider.
 function grants() {
-  return new Set((process.env.HEPHAESTUS_PERMITS ?? '').split(',').map((v) => v.trim()))
+  return new Set((env.TALOS_PERMITS ?? '').split(',').map((v) => v.trim()))
 }
 export function policyFor(adapter: string, provider: string, use: Mode = 'single') {
   const matches = routes.filter((r) => r.adapter === adapter && r.provider === provider)
@@ -429,10 +430,10 @@ export function authorize(adapter: string, provider: string, use: Mode = 'single
     )
   }
   if (adapter === 'openai-compatible') {
-    const prefix = 'HEPHAESTUS_API_' + provider.toUpperCase()
-    const url = process.env[prefix + '_URL']?.replace(/\/$/, '')
+    const prefix = 'TALOS_API_' + provider.toUpperCase()
+    const url = env[prefix + '_URL']?.replace(/\/$/, '')
     if (!url || url !== endpoints[provider]) throw new Fault('INVALID_ENDPOINT')
-    if (Boolean(process.env[prefix + '_KEY']?.trim()) !== (provider === 'openai')) throw new Fault('AUTH_REQUIRED')
+    if (Boolean(env[prefix + '_KEY']?.trim()) !== (provider === 'openai')) throw new Fault('AUTH_REQUIRED')
     if (model && routedModel.test(model)) throw new Fault('PENDING_REVIEW')
   }
   if (adapter === 'opencode' && model && !localOpenCodeModel(provider, model)) {

@@ -23,15 +23,15 @@ test('private profiles require an exact authority and never expose the launch ke
   const profileJSON = (url: string) => JSON.stringify({ url, models: { sample: [] } })
   process.env = {
     ...old,
-    HEPHAESTUS_MANAGED_PRIVATE_HOST: host,
-    HEPHAESTUS_PERMITS: 'managed/private/bearer/single',
-    HEPHAESTUS_MANAGED_PRIVATE: profileJSON('https://' + host + '/v1'),
+    TALOS_MANAGED_PRIVATE_HOST: host,
+    TALOS_PERMITS: 'managed/private/bearer/single',
+    TALOS_MANAGED_PRIVATE: profileJSON('https://' + host + '/v1'),
   }
-  delete process.env.HEPHAESTUS_MANAGED_PRIVATE_KEY
+  delete process.env.TALOS_MANAGED_PRIVATE_KEY
   const card = () => catalogue([managed()], []).find((r) => r.provider === 'private')!
   assert.equal(card().active, false)
   assert.equal(card().reason, 'AUTH_REQUIRED')
-  process.env.HEPHAESTUS_MANAGED_PRIVATE_KEY = 'fixture-credential'
+  process.env.TALOS_MANAGED_PRIVATE_KEY = 'fixture-credential'
   assert.equal(card().active, true)
   assert.doesNotMatch(JSON.stringify(card()), /fixture-credential/)
   for (const url of [
@@ -40,7 +40,7 @@ test('private profiles require an exact authority and never expose the launch ke
     'https://' + host + '.other.org/v1',
     'https://' + host + '/v1?redirect=1',
   ]) {
-    process.env.HEPHAESTUS_MANAGED_PRIVATE = profileJSON(url)
+    process.env.TALOS_MANAGED_PRIVATE = profileJSON(url)
     assert.equal(card().reason, 'INVALID_ENDPOINT')
   }
 })
@@ -78,15 +78,15 @@ async function setup(t: TestContext, replies: unknown[], settings = {}) {
   assert.ok(addr && typeof addr !== 'string')
   process.env = {
     ...old,
-    HEPHAESTUS_PERMITS: 'managed/custom/local/single,managed/custom/local/workflow',
-    HEPHAESTUS_MANAGED_CUSTOM: JSON.stringify({
+    TALOS_PERMITS: 'managed/custom/local/single,managed/custom/local/workflow',
+    TALOS_MANAGED_CUSTOM: JSON.stringify({
       url: 'http://127.0.0.1:' + addr.port + '/v1',
       models: { sample: [], missing: [] },
       discovery: 'models',
       ...settings,
     }),
   }
-  delete process.env.HEPHAESTUS_MANAGED_CUSTOM_KEY
+  delete process.env.TALOS_MANAGED_CUSTOM_KEY
   const adapters = [managed(), mock]
   const core = new Core(store, adapters)
   await core.register(config)
@@ -146,9 +146,9 @@ test('managed advisor and a scripted Kiro ACP worker share only authorized conte
     answer('{"type":"delegate","strategy":"check hue"}'),
     answer('{"type":"advice","guidance":"use cobalt"}'),
   ])
-  const dir = mkdtempSync(resolve(tmpdir(), 'heph-mixed-'))
+  const dir = mkdtempSync(resolve(tmpdir(), 'talos-mixed-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  process.env.HEPHAESTUS_PERMITS += ',kiro/aws/native/single,kiro/aws/native/workflow'
+  process.env.TALOS_PERMITS += ',kiro/aws/native/single,kiro/aws/native/workflow'
   const worker = acpAdapter('kiro', () => ({
     identity: 'peer',
     file: process.execPath,
@@ -228,16 +228,16 @@ test('local profiles reject credentials, arbitrary hosts, remote paths and tool 
     },
   ])
   assert.equal((await core.run('Local', 'test')).task.error, 'PERMISSION_DENIED')
-  process.env.HEPHAESTUS_MANAGED_CUSTOM_KEY = 'sample'
+  process.env.TALOS_MANAGED_CUSTOM_KEY = 'sample'
   assert.throws(() => profile('custom'), /INVALID_CONFIG/)
-  delete process.env.HEPHAESTUS_MANAGED_CUSTOM_KEY
+  delete process.env.TALOS_MANAGED_CUSTOM_KEY
   for (const url of [
     'http://127.0.0.1:80/v1',
     'http://169.254.169.254/v1',
     'https://localhost/v1',
     'http://127.0.0.1:22222/admin',
   ]) {
-    process.env.HEPHAESTUS_MANAGED_CUSTOM = JSON.stringify({ url, models: { sample: [] } })
+    process.env.TALOS_MANAGED_CUSTOM = JSON.stringify({ url, models: { sample: [] } })
     assert.throws(() => profile('custom'), /INVALID_ENDPOINT/)
   }
 })

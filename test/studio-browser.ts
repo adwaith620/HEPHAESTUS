@@ -1,3 +1,4 @@
+import { env } from '../src/config.ts'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,7 +11,7 @@ import { mock } from '../src/mock.ts'
 import { codex } from '../src/native/codex.ts'
 import { serveStudio } from '../src/studio/server.ts'
 
-const live = process.env.HEPHAESTUS_LIVE === 'studio-codex'
+const live = env.TALOS_LIVE === 'studio-codex'
 const code = randomBytes(6).toString('hex')
 
 async function register(page: Page, name: string, adapter: string) {
@@ -35,9 +36,9 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
   const previous = process.cwd()
   const work = mkdtempSync(join(tmpdir(), 'studio-work-'))
   const vault = mkdtempSync(join(tmpdir(), 'studio-vault-'))
-  if (live) process.env.HEPHAESTUS_VAULT = vault
-  else delete process.env.HEPHAESTUS_VAULT
-  process.env.HEPHAESTUS_READERS = 'Atlas'
+  if (live) process.env.TALOS_VAULT = vault
+  else delete process.env.TALOS_VAULT
+  process.env.TALOS_READERS = 'Atlas'
   process.chdir(work)
   const store = new Store(':memory:')
   t.after(() => {
@@ -55,10 +56,34 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const nav = (name: string) => page.locator('nav').getByTitle(name).click()
     await page.goto(studio.link)
+    await button('Skip setup').click()
+    await page.locator('dialog').waitFor({ state: 'detached' })
+    await page.reload()
     await button('Run workflow').waitFor()
-    await page.getByText('adwaith620/HEPHAESTUS', { exact: true }).waitFor()
+    assert.equal(await button('Skip setup').count(),0)
+    await page.getByText('@adwaith620/talos', { exact: true }).waitFor()
     assert.ok(!page.url().includes('#'))
     assert.equal(await page.locator('.node').count(), 4)
+    if (!live) {
+      await nav('Settings')
+      await button('Run setup again').click()
+      await button('Check installed tools').click()
+      await page.getByText(/Sign-in is checked separately/).waitFor()
+      await button('Continue').click()
+      await button('Continue').click()
+      await button('Finish setup').click()
+      await page.locator('dialog').waitFor({state:'detached'})
+      await page.getByLabel('Profile name').fill('Local test')
+      await page.getByRole('combobox',{name:'Connection',exact:true}).selectOption({label:'Offline mock · none'})
+      await button('Add profile').click()
+      await button('Check profile').click()
+      await page.getByText(/Discovery succeeded/).waitFor()
+      await page.locator('summary').filter({hasText:'Capability inventory'}).click()
+      await page.getByText('runtime/cancellation').waitFor()
+      await button('Clear discovery').click()
+      await page.getByText('Unchecked',{exact:true}).waitFor()
+      t.diagnostic('Onboarding, discovery and invalidation checked')
+    }
     await nav('Agents')
     if (!live) {
       await button('Catalogue').click()
@@ -124,6 +149,39 @@ test('Studio browser · ' + (live ? 'live native agents' : 'offline mock'), { ti
       await button('Approve change').click()
       await page.getByText('Saved revision 3.').waitFor()
       assert.ok((await page.getByLabel('Markdown').inputValue()).includes(code))
+      await page.getByText('Memory commands',{exact:true}).click()
+      await page.getByLabel('Memory command',{exact:true}).fill('Remember this preference style: Short answers')
+      await button('Preview command').click()
+      assert.equal(await page.getByLabel('Markdown').inputValue(),'Short answers')
+      assert.equal(await page.getByLabel('Note ID').inputValue(),'style')
+      await button('Review change').click()
+      await button('Cancel').click()
+      await page.locator('dialog').waitFor({state:'detached'})
+      await nav('Settings')
+      await page.locator('summary').filter({hasText:'Project tracking'}).click()
+      await page.getByLabel('Objective',{exact:true}).fill('Review example')
+      await page.getByLabel('Track tasks in this workspace').check()
+      page.once('dialog',d=>void d.accept())
+      await button('Save project').click()
+      await page.getByText('Project settings saved').waitFor()
+      await page.locator('summary').filter({hasText:'Project tracking'}).click()
+      await page.locator('summary').filter({hasText:'TALOS MCP'}).click()
+      await page.getByLabel('Connection guide',{exact:true}).selectOption({label:'ChatGPT'})
+      await button('Enable loopback MCP').click()
+      await page.getByText(/OAuth is off/).waitFor()
+      assert.ok(await button('Pair client').isDisabled())
+      await page.getByLabel('Connection guide',{exact:true}).selectOption({label:'Local'})
+      await page.getByLabel('Client name').fill('Demo')
+      await page.locator('input[name=agent]').first().check()
+      await page.getByLabel('discover',{exact:true}).check()
+      page.once('dialog',d=>void d.accept())
+      await button('Pair client').click()
+      await button('Hide').click()
+      await button('Revoke').click()
+      await button('Revoke').waitFor({state:'detached'})
+      await button('Disable and revoke all').click()
+      await button('Enable loopback MCP').waitFor()
+      t.diagnostic('Memory command draft, project tracking and MCP controls checked')
     }
     t.diagnostic('Memory rejected, then approved and read from history')
     await nav('Chat')

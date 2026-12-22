@@ -1,3 +1,8 @@
+import { memoryIntent } from './intent.ts'
+import { projects } from '../projects.ts'
+import { bindAccount } from '../profiles.ts'
+import { accountContext } from '../config.ts'
+import { env } from '../config.ts'
 import { workspace } from '../flow/model.ts'
 import { authorizeAgent } from '../policy.ts'
 import { randomBytes } from 'node:crypto'
@@ -35,13 +40,13 @@ async function confirm(preview: Preview) {
 }
 
 export function permitted(store: Store) {
-  const names = new Set((process.env.HEPHAESTUS_READERS ?? '').split(',').map(s => s.trim().toLowerCase()))
+  const names = new Set((env.TALOS_READERS ?? '').split(',').map(s => s.trim().toLowerCase()))
   return store.agents().filter(agent => agent.memory !== 'off' && (!agent.here || agent.bound === workspace()) &&
     names.has(agent.name.toLowerCase())).map(agent => agent.id)
 }
 
 export function openVault() {
-  return new Vault(process.env.HEPHAESTUS_VAULT ?? '')
+  return new Vault(env.TALOS_VAULT ?? '')
 }
 
 function resolveScope(scope: string, store: Store) {
@@ -52,6 +57,29 @@ function resolveScope(scope: string, store: Store) {
 }
 
 export async function command(store: Store, args: string[]) {
+  if(args.length===1 && args[0]?.includes(' ')){
+    const intent=memoryIntent(args[0])
+    if(!intent)throw new Fault('USAGE')
+    if(intent.type==='progress'){
+      const p=projects(store)
+      console.log(JSON.stringify({project:p.current(),latest:p.timeline()[0]}))
+      return
+    }
+    const vault=openVault()
+    try{
+      if(intent.type==='put'){
+        const {id,update,body}=intent
+        const prior=vault.history(id).at(-1)?.note
+        if(update!==!!prior)throw new Fault('MEMORY_CONFLICT')
+        const category=prior?.category??intent.category
+        const scope=prior?.scope??resolveScope(intent.scope,store)
+        console.log(await vault.change({action:'put',id,note:{category,scope,body}},confirm))
+      }else if(intent.type==='forget')console.log(await vault.change({action:'forget',id:intent.id},confirm))
+      else console.log(JSON.stringify(vault.catalog().filter(e=>!e.pending&&e.note&&
+        (intent.type==='preferences'?e.note.category==='preference':e.note.scope===project()))))
+    }finally{vault.close()}
+    return
+  }
   const [verb = '', id = '', value = '', scope = '', file = ''] = args
   const arity = new Map(Object.entries({
     put: 5, forget: 2, adopt: 2, history: 2, rollback: 3, recover: 2, search: 3, read: 3, mcp: 2,
@@ -62,7 +90,9 @@ export async function command(store: Store, args: string[]) {
     let result: unknown
     if (verb === 'search' || verb === 'read' || verb === 'mcp') {
       const agent: Agent = store.agent(id)
-      authorizeAgent(agent, 'single')
+      const check=()=>authorizeAgent(agent, 'single')
+      if(agent.account)accountContext.run(bindAccount(store,agent.account,agent.adapter,agent.provider),check)
+      else check()
       const allowed = permitted(store)
       if (!allowed.includes(agent.id)) throw new Fault('PERMISSION_DENIED')
       const reader = vault.reader(allowed)

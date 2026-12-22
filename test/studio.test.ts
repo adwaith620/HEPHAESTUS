@@ -16,16 +16,16 @@ const sample = { steps: [{ id: 'work', agent: config.name, instruction: 'demo' }
 
 function setup(t: TestContext, peer: Adapter = mock) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-data-'))
-  const previous = process.env.HEPHAESTUS_VAULT
-  process.env.HEPHAESTUS_VAULT = dir
+  const previous = process.env.TALOS_VAULT
+  process.env.TALOS_VAULT = dir
   const store = new Store(join(dir, 'test.sqlite'))
   const runtime = createRuntime(store, [peer])
   t.after(async () => {
     runtime.stop()
     await runtime.close()
     store.close()
-    if (previous) process.env.HEPHAESTUS_VAULT = previous
-    else delete process.env.HEPHAESTUS_VAULT
+    if (previous) process.env.TALOS_VAULT = previous
+    else delete process.env.TALOS_VAULT
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   })
   return { ...runtime, dir, store }
@@ -95,7 +95,7 @@ test('a review authorizes one exact memory change, with stale and replay protect
   const id = 'sample'
   const request = { revision: 0, input: { action: 'put', id, note: { category: 'knowledge', scope: 'private', body: 'text' } } }
   const rejected = actions.preview(request)
-  assert.equal(existsSync(join(dir, 'Hephaestus', 'sample.md')), false)
+  assert.equal(existsSync(join(dir, 'TALOS', 'sample.md')), false)
   await actions.decide({ token: rejected.token, approve: false })
   await assert.rejects(actions.decide({ token: rejected.token, approve: true }), /APPROVAL_REQUIRED/)
   assert.equal(actions.notes().length, 0)

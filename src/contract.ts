@@ -7,9 +7,11 @@ export const selection = z.strictObject({
   model: identifier,
   effort: identifier.optional(),
 })
-export const roles = ['main','orchestrator','advisor','worker','developer','researcher','reviewer','auditor','planner','tester','specialist'] as const
+import {roles} from './roles.ts'
+export {roles}
 export const registration = z.strictObject({
   name: key,
+  account: z.uuid().optional(),
   adapter: key,
   provider: key,
   displayName: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}\p{Cf}]+$/u).optional(),

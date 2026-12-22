@@ -12,6 +12,7 @@ const role = z.enum(roles)
 const step = z.strictObject({
   id: key, agent: key, role: role.default('worker'), instruction: text,
   needs: z.array(key).max(16).default([]),
+  requires:z.array(z.string().min(1).max(110)).min(1).max(12).optional(),
   advisor: key.optional(), advisorBrief: text.optional(),
   consultations: z.number().int().min(1).max(8).optional(),
   expectedSha256: sha.optional(),

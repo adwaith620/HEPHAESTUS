@@ -1,3 +1,6 @@
+#!/usr/bin/env node
+import { workspace } from './flow/model.ts'
+import { env } from './config.ts'
 import { cached, refreshRegistry } from './registry.ts'
 import { routes, policyFor, decision } from './policy.ts'
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
@@ -20,7 +23,14 @@ import { assertSeparateWorkspace } from './brain/files.ts'
 import { flowCommand } from './flow/commands.ts'
 import { Store } from './store.ts'
 
-const help = `Hephaestus · multi-agent workflows
+const help = `TALOS · Many minds. One machine.
+  talos status | stop                 Check or stop the running Studio
+  talos setup [vault]                 Save a vault reference for next launch
+  profiles [file.json | check UUID]   Manage workspace account profiles
+  inventory UUID | route FEATURE      Inspect runtime signals or eligible agents
+  projects [track JSON | progress | recover | handover NAME]
+  talos start [--open] [--background] [workspace]             Open TALOS Studio
+  talos memory | mcp                  AI Brain commands or read-only stdio
   registry [refresh]                  Inspect cached ACP metadata or refresh it
   policies                            Inspect reviewed paths and current gates
   doctor                              Inspect local prerequisites and state
@@ -58,7 +68,14 @@ function openStore(home = stateHome()) {
   if (lstatSync(home).isSymbolicLink() || (existing && !existing.isFile())) {
     throw new Fault('INVALID_CONFIG')
   }
-  return new Store(file)
+  const store=new Store(file)
+  if(!env.TALOS_VAULT){
+    const settings=store.studio(workspace())
+    const selected=settings.get('vault-path')
+    if(typeof selected==='string')process.env.TALOS_VAULT=selected
+    else if(settings.get('local-vault')===true)process.env.TALOS_VAULT=join(home,'StudioVault')
+  }
+  return store
 }
 
 function config(path: string): unknown {
@@ -70,6 +87,32 @@ function config(path: string): unknown {
 }
 
 async function main([command, ...args]: string[]) {
+  if(command==='stop'||command==='status'){
+    if(args.length)throw new Fault('USAGE')
+    return console.log(JSON.stringify(await (await import('./desktop.ts')).control(stateHome(),command==='stop')))
+  }
+  if(command==='setup'){
+    if(args.length>1)throw new Fault('USAGE')
+    const store=openStore()
+    try{
+      const settings=store.studio(workspace())
+      if(args[0]){assertSeparateWorkspace(args[0]);settings.save('vault-path',args[0])}
+      settings.save('onboarding',false)
+    }finally{store.close()}
+    return console.log('Setup saved. Launch talos start --open to continue.')
+  }
+  if(command==='desktop'){
+    if(args.length)throw new Fault('USAGE')
+    const store=openStore()
+    try{
+      if(store.studio(workspace()).get('background')===true)args.push('--background')
+    }finally{store.close()}
+    args.push('--open')
+    command='start'
+  }
+  if (command === 'start') command = 'studio'
+  if (command === 'memory') command = 'brain'
+  if (command === 'mcp') { command = 'brain'; args.unshift('mcp') }
   if (!command || command === '--help' || command === 'help') return console.log(help)
   if (command === 'policies' && !args.length) return console.log(JSON.stringify(routes.map(r => ({
     ...r, classification: decision(r,r.auth,'single'), enabled: policyFor(r.adapter,r.provider).rule === r && policyFor(r.adapter,r.provider).enabled,
@@ -78,7 +121,7 @@ async function main([command, ...args]: string[]) {
   if (command === 'backup' || command === 'restore') {
     if (args.length !== (command === 'backup' ? 1 : 2)) throw new Fault('USAGE')
     try {
-      const result = command === 'backup' ? await backup(stateHome(), args[0]!, process.env.HEPHAESTUS_VAULT)
+      const result = command === 'backup' ? await backup(stateHome(), args[0]!, env.TALOS_VAULT)
         : await restore(args[0]!, args[1]!)
       return console.log(JSON.stringify(result))
     } catch (e) { throw new Fault(safeCode(e, 'BACKUP_INVALID')) }
@@ -91,27 +134,57 @@ async function main([command, ...args]: string[]) {
     return
   }
   function external() {
-    const raw = process.env.HEPHAESTUS_COMMUNITY
+    const raw = env.TALOS_COMMUNITY
     if (!raw) return genericAcp()
     try { return communityAdapter(JSON.parse(raw)) }
     catch (error) { throw error instanceof Fault ? error : new Fault('INVALID_CONFIG') }
   }
   const adapters = [mock, codex(), antigravity(), claude(), hermes(), external(), nativeProfile('kiro'), nativeProfile('copilot'), nativeProfile('opencode'), compatible(), managed()]
+  if(command==='projects'){
+    const store=openStore()
+    try{
+      const p=(await import('./projects.ts')).projects(store)
+      const result=!args.length?p.list():args[0]==='track'&&args[1]?p.configure(config(args[1]),env.TALOS_VAULT??''):
+        args[0]==='progress'?p.timeline():args[0]==='recover'?await p.recover():
+        args[0]==='handover'&&args[1]?p.handover(store.agent(args[1])):undefined
+      if(result===undefined) throw new Fault('USAGE')
+      return console.log(JSON.stringify(result,null,2))
+    }finally{store.close()}
+  }
+  if((command==='route'||command==='inventory') && args.length){
+    const store=openStore()
+    try{
+      const {candidates,inventory}=await import('./inventory.ts')
+      return console.log(JSON.stringify(command==='route'?candidates(store,args):inventory(store,args[0]!),null,2))
+    }finally{store.close()}
+  }
+  if(command==='profiles'){
+    const store=openStore()
+    try{
+      const manager=(await import('./profiles.ts')).accounts(store)
+      if(args[0]==='check'&&args[1]) await new Core(store,adapters).inspect(args[1])
+      else if(args.length===1) manager.change(config(args[0]!))
+      else if(args.length) throw new Fault('USAGE')
+      return console.log(JSON.stringify(manager.view(),null,2))
+    }finally{store.close()}
+  }
   if (command === 'studio') {
-    if (args.length > 1) throw new Fault('USAGE')
-    if (args[0]) process.chdir(args[0])
-    const { serveStudio } = await import('./studio/server.ts')
-    const home = stateHome()
-    const store = openStore(home)
-    try {
-      const studio = await serveStudio(store, adapters, join(home, 'StudioVault'))
-      console.log('Open this private Studio link in your browser (Ctrl+C to stop)\n' + studio.link)
-      await new Promise<void>(resolve => {
-        process.once('SIGINT', resolve)
-        process.once('SIGTERM', resolve)
-      })
-      await studio.close()
-    } finally { store.close() }
+    const browser=args.includes('--open')
+    const work=args.filter(x=>x!=='--open'&&x!=='--background')
+    if(work.length>1)throw new Fault('USAGE')
+    const desktop=await import('./desktop.ts')
+    if(args.includes('--background')){
+      if(browser&&!work.length&&(await desktop.control(stateHome(),false,true)).running)return console.log('Reopened the running TALOS Studio workspace.')
+      return desktop.background(work[0],browser)
+    }
+    if(work[0])process.chdir(work[0])
+    const home=stateHome()
+    const store=openStore(home)
+    try{
+      if(work.length&&(await desktop.control(home)).running)throw new Fault('SESSION_BUSY')
+      await desktop.launch(home,store,adapters,browser)
+    }
+    finally{store.close()}
     return
   }
   const arity = new Map(Object.entries({
@@ -120,8 +193,8 @@ async function main([command, ...args]: string[]) {
   if (command !== 'brain' && command !== 'flow' && arity.get(command) !== args.length) throw new Fault('USAGE')
 
   // Check even for ungranted agents, before any native discovery process starts.
-  if (process.env.HEPHAESTUS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
-    assertSeparateWorkspace(process.env.HEPHAESTUS_VAULT)
+  if (env.TALOS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
+    assertSeparateWorkspace(env.TALOS_VAULT)
   }
   const store = openStore()
   if (command === 'brain') {
@@ -155,7 +228,7 @@ async function main([command, ...args]: string[]) {
         const name = agentId ? store.agents().find(agent => agent.id === agentId)?.name : first
         if (!name) throw new Fault('UNKNOWN_AGENT')
         let runtime = core
-        if (process.env.HEPHAESTUS_VAULT && process.env.HEPHAESTUS_READERS) {
+        if (env.TALOS_VAULT && env.TALOS_READERS) {
           const allowed = permitted(store)
           if (allowed.includes(store.agent(name).id)) {
             vault = openVault()

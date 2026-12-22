@@ -55,7 +55,7 @@ All rows below have **PENDING_REVIEW** status and discovery maturity only. No ve
 
 ## Inference protocols
 
-[Managed profiles](ecosystem.md#hephaestus-managed-inference) cover OpenAI direct API, Ollama, llama.cpp, LM Studio and owner-operated Chat Completions endpoints, conditional on grants, licensing and exact routing. Managed and custom profiles ran live against the same local llama-server. No hosted API was tested. [Responses](https://platform.openai.com/docs/api-reference/responses), Anthropic Messages and Gemini's native protocol need different streaming, tool and authentication contracts. They are evaluated only. No compatibility translation is implied.
+[Managed profiles](ecosystem.md#talos-managed-inference) cover OpenAI direct API, Ollama, llama.cpp, LM Studio and owner-operated Chat Completions endpoints, conditional on grants, licensing and exact routing. Managed and custom profiles ran live against the same local llama-server. No hosted API was tested. [Responses](https://platform.openai.com/docs/api-reference/responses), Anthropic Messages and Gemini's native protocol need different streaming, tool and authentication contracts. They are evaluated only. No compatibility translation is implied.
 
 All other entries below remain pending for provider-specific authentication, terms and model guarantees, with discovery maturity and no live calls. The linked documentation is a review starting point. Compatible syntax alone cannot authorize use.
 

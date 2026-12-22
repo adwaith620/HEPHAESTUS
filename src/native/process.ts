@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { spawnSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { accessSync, constants, lstatSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -8,7 +9,7 @@ import { Fault } from '../contract.ts'
 export type Launch = { identity?: string, file: string, args: string[], env?: Record<string, string>, startupMs?: number }
 
 export function resolveNative(name: 'codex' | 'agy' | 'claude' | 'hermes' | 'git' | 'kiro-cli' | 'copilot' | 'opencode'): string {
-  const override = process.env['HEPHAESTUS_' + name.toUpperCase()]
+  const override = env['TALOS_' + name.toUpperCase()]
   const filename = process.platform === 'win32' ? name + '.exe' : name
   const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)
   if (name === 'agy') dirs.push(join(homedir(), '.gemini', 'bin'))

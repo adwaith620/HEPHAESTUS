@@ -11,7 +11,7 @@ const pkg = JSON.parse(read('package.json'))
 const lock = JSON.parse(read('package-lock.json'))
 const check = (ok, reason) => { if (!ok) throw Error(reason) }
 const name = releaseName(pkg.version)
-check(pkg.private === true && pkg.name === '@adwaith620/hephaestus' && pkg.license === 'Apache-2.0', 'Review release metadata.')
+check(pkg.private === true && pkg.name === '@adwaith620/talos' && pkg.license === 'Apache-2.0', 'Review release metadata.')
 check(pkg.repository === 'github:adwaith620/HEPHAESTUS' && lock.name === pkg.name &&
   lock.packages[''].name === pkg.name, 'Repository or lockfile identity mismatch.')
 const args = process.argv.slice(2)
@@ -40,7 +40,7 @@ const entries = git('ls-tree', '-r', '-z', commit).split('\0').filter(Boolean)
 for (const entry of entries) {
   const [mode, path] = entry.split('\t')
   check(/^100(644|755) blob /.test(mode) &&
-    /^(?:[A-Za-z_]+\.md|LICENSE|package(?:-lock)?\.json|tsconfig\.json|\.gitignore|\.gitattributes|\.github\/workflows\/ci\.yml|docs\/[\w-]+\.(?:md|png)|examples\/[\w-]+\.json|(?:src|tools|test)\/[\w./-]+\.(?:ts|tsx|mjs|css))$/.test(path),
+    /^(?:[A-Za-z_]+\.md|LICENSE|TALOS\.cmd|talos|tools\/tray\.ps1|package(?:-lock)?\.json|tsconfig\.json|\.gitignore|\.gitattributes|\.github\/workflows\/ci\.yml|docs\/[\w-]+\.(?:md|png)|examples\/[\w-]+\.json|(?:src|tools|test)\/[\w./-]+\.(?:ts|tsx|mjs|css))$/.test(path),
     'Review unexpected path in release tree.')
   if (!path.endsWith('.png')) {
     const text = git('show', commit + ':' + path)

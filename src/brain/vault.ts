@@ -4,9 +4,9 @@ import { confidential } from '../privacy.ts'
 import { checkSchema } from '../schema.ts'
 import { readText, VaultFiles } from './files.ts'
 import {
-  change, decode, digest, edited, fingerprint, markdown, record, type Revision,
+  project, change, decode, digest, edited, fingerprint, markdown, record, type Revision,
 } from './model.ts'
-import { reader, type MemoryReader } from './search.ts'
+import { reader, type MemoryReader, type TokenIndex } from './search.ts'
 
 export type Preview = Readonly<{
   vault: string, id: string, action: Revision['action'], revision: number, target: number | null,
@@ -15,6 +15,7 @@ export type Preview = Readonly<{
 type Confirm = (preview: Preview) => Promise<boolean>
 
 export class Vault {
+  readonly #index: TokenIndex = new Map()
   readonly #files: VaultFiles
   readonly #db: DatabaseSync
 
@@ -77,6 +78,17 @@ export class Vault {
 
   preview(input: unknown) { return this.#preview(input).preview }
 
+  // Remote grants pin individual project revisions. Never widen them to agent or global scope.
+  sharedNote(id: string, revision: number) {
+    this.#files.checkWorkspace()
+    const current = this.#latest(id)
+    const entry = current?.entry
+    if (!entry?.note || current?.pending || entry.revision !== revision ||
+        entry.note.scope !== project() || confidential(entry.note.body) ||
+        fingerprint(readText(this.#files.path(id))) !== entry.hash) throw new Fault('PERMISSION_DENIED')
+    return entry.note.body
+  }
+
   // No unapproved notes or vault paths reach the adapter or MCP tool context.
   reader(allowed: readonly string[], sharedOnly = false): MemoryReader {
     const grants = new Set(allowed)
@@ -96,7 +108,7 @@ export class Vault {
         if (fingerprint(file) !== hash) return []
         return [{ id, revision, category: note.category, body: note.body }]
       })
-    })
+    },this.#index)
   }
 
   #preview(input: unknown): { preview: Preview, next: Revision['note'] } {
@@ -142,7 +154,25 @@ export class Vault {
 
   // Only the trusted local UI supplies confirm. No prompt, document or MCP request
   // may provide a callback, user identity, approval field or authorization token.
+  async checkpoint(id:string,body:string) {
+    if(!/^task-[a-f0-9-]{36}$/.test(id))throw new Fault('INVALID_MEMORY')
+    const latest=this.#latest(id)
+    if(latest?.pending)this.recover(id)
+    const prior=this.#latest(id)?.entry
+    if(prior){
+      if(prior.actor==='project-tracker' && prior.note?.body===body &&
+         fingerprint(readText(this.#files.path(id)))===prior.hash)return
+      throw new Fault('MEMORY_CONFLICT')
+    }
+    await this.#commit({action:'put',id,note:{category:'session',scope:'private',body}},
+      async preview=>preview.revision===1&&preview.before===null,'project-tracker')
+  }
+
   async change(input: unknown, confirm: Confirm) {
+    return this.#commit(input,confirm,'local-user')
+  }
+
+  async #commit(input:unknown, confirm:Confirm,actor:Revision['actor']) {
     const { preview, next } = this.#preview(input)
     const approval = digest(JSON.stringify(preview))
     const expires = performance.now() + 120000
@@ -151,7 +181,7 @@ export class Vault {
     }
     const { id, revision, action, target, before, after } = preview
     const entry = record.parse({
-      id, revision, action, target, note: next, at: new Date().toISOString(), actor: 'local-user',
+      id, revision, action, target, note: next, at: new Date().toISOString(), actor,
       authorization: approval, previous: fingerprint(before), hash: fingerprint(after),
     })
     // Commit the approved intent before touching Markdown. A pending row prevents
@@ -171,6 +201,7 @@ export class Vault {
   }
 
   #finish(id: string, revision: number) {
+    this.#index.delete(id)
     this.#db.prepare('UPDATE revisions SET pending=0 WHERE id=? AND version=?').run(id, revision)
   }
 

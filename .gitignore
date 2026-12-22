@@ -3,6 +3,9 @@ dist/
 coverage/
 .hephaestus/
 .adwaith620-hephaestus/
+.adwaith620-talos/
+/TALOS/
+studio-control.json
 /Hephaestus/
 *.sqlite*
 *.db*

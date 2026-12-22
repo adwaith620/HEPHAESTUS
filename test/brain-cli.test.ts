@@ -8,12 +8,12 @@ import { test, type TestContext } from 'node:test'
 import { Vault } from '../src/brain/vault.ts'
 
 async function fixture(t: TestContext) {
-  const base = mkdtempSync(join(tmpdir(), 'hephaestus-tools-'))
+  const base = mkdtempSync(join(tmpdir(), 'talos-tools-'))
   const root = join(base, 'vault')
   mkdirSync(root)
   t.after(() => rmSync(base, { recursive: true, force: true }))
-  const env = { ...process.env, HEPHAESTUS_HOME: join(base, 'state'), HEPHAESTUS_VAULT: root,
-    HEPHAESTUS_READERS: 'Atlas' }
+  const env = { ...process.env, TALOS_HOME: join(base, 'state'), TALOS_VAULT: root,
+    TALOS_READERS: 'Atlas' }
   const call = (...args: string[]) => spawnSync(process.execPath, ['src/cli.ts', ...args], {
     env, encoding: 'utf8', input: 'approve\nyes\n', timeout: 15000,
   })
@@ -49,7 +49,7 @@ test('CLI rejects piped approvals, applies opt-in grants, injects only matched n
 test('CLI refuses to start a harness inside the configured vault', async t => {
   const { env } = await fixture(t)
   const result = spawnSync(process.execPath, ['src/cli.ts', 'run', 'Forge', 'example'], {
-    env: { ...env, HEPHAESTUS_VAULT: process.cwd() }, encoding: 'utf8',
+    env: { ...env, TALOS_VAULT: process.cwd() }, encoding: 'utf8',
   })
   assert.match(result.stderr, /UNSAFE_PATH/)
 })

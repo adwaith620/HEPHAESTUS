@@ -57,6 +57,17 @@ export function assertSeparateWorkspace(root: string) {
   if (contains(workspace, vault) || contains(vault, workspace)) throw new Fault('UNSAFE_PATH')
 }
 
+export function notesDirectory(root: string) {
+  const current = join(root, 'TALOS')
+  const old = join(root, 'Hephaestus')
+  if (!lstatSync(old, { throwIfNoEntry: false })) return current
+  directory(old)
+  if (lstatSync(current, { throwIfNoEntry: false })) throw new Fault('AMBIGUOUS_HOME')
+  directory(join(old, '.history'))
+  if (!regular(join(old, '.history', 'revisions.sqlite'))) throw new Fault('UNSAFE_PATH')
+  return old
+}
+
 export class VaultFiles {
   readonly root: string
   readonly notes: string
@@ -64,7 +75,7 @@ export class VaultFiles {
 
   constructor(root: string) {
     this.root = canonicalRoot(root)
-    this.notes = join(this.root, 'Hephaestus')
+    this.notes = notesDirectory(this.root)
     const history = join(this.notes, '.history')
     directory(this.notes, true)
     directory(history, true)

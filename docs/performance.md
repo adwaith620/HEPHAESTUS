@@ -1,5 +1,7 @@
 # Performance evaluation
 
+See the [Phase 9 performance results](PHASE_9_REPORT.md#performance) for TALOS Studio startup, resource usage and repeat dispatch benchmarks.
+
 Measurements below were collected on Windows x64, Node 26.4.0, on 16 December 2026. Keep runtime, machine, power settings and storage comparable when repeating them. CI runs only the offline workload.
 
 ## v0.8.0 repeat · 19 December 2026
@@ -30,7 +32,7 @@ The baseline used the Phase 6 runtime with the same workload. SQLite now project
 
 ## Native pairs
 
-Follow the [live setup](native.md#live-tests) to select explicit models and effort. Set `HEPHAESTUS_LIVE` to `codex`, `antigravity` or `both`. Run `npm run benchmark:live`. Each agent uses two turns per pair plus registration discovery. `LIVE_PAIRS` defaults to 2 and accepts 1 through 10. Use only with permission to consume quota.
+Follow the [live setup](native.md#live-tests) to select explicit models and effort. Set `TALOS_LIVE` to `codex`, `antigravity` or `both`. Run `npm run benchmark:live`. Each agent uses two turns per pair plus registration discovery. `LIVE_PAIRS` defaults to 2 and accepts 1 through 10. Use only with permission to consume quota.
 
 The direct path calls the native harness through its adapter without Core. The mediated path uses Core with a disk store. Both paths use the same native protocol client, empty working directory, sandbox settings, no memory, fresh sessions and the same random-code prompt per pair. The first order is randomized, then alternated. The script checks streaming, exact output and reported model and effort. It times the first text delta and the completed call including cleanup. Registration is outside the timer.
 

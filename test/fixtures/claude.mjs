@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 const [scenario, ...args] = process.argv.slice(2)
 const value = flag => args[args.indexOf(flag) + 1]
-if (process.env.HEPHAESTUS_API_DEMO_KEY || process.env.ANTHROPIC_AUTH_TOKEN !== 'sample-token' ||
+if (process.env.TALOS_API_DEMO_KEY || process.env.ANTHROPIC_AUTH_TOKEN !== 'sample-token' ||
     value('--permission-mode') !== 'dontAsk' || value('--model') !== 'demo' ||
     value('--effort') !== 'high' || !args.includes('--strict-mcp-config')) process.exit(2)
 const prompt = readFileSync(0, 'utf8')

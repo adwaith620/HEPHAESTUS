@@ -45,6 +45,7 @@ test('external packages cannot self-approve, select credentials or silently upgr
     sha256: 'a'.repeat(64),
   }
   assert.ok(extension.safeParse(input).success)
+  assert.ok(extension.safeParse({...input,id:'talos-fixture'}).success)
   for (const override of [
     { sdk: 2 },
     { permissions: ['network'] },

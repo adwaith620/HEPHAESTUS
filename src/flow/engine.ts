@@ -1,10 +1,14 @@
+import { projects } from '../projects.ts'
+import { candidates } from '../inventory.ts'
 import { authorizeAgent } from '../policy.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Fault, safeCode, type Adapter } from '../contract.ts'
-import { Core } from '../core.ts'
+import { accountContext } from '../config.ts'
+import { bindAccount } from '../profiles.ts'
+import { Core, type DispatchGate } from '../core.ts'
 import type { Store } from '../store.ts'
 import type { MemoryReader } from '../brain/search.ts'
 import { runStep } from './dialogue.ts'
@@ -12,6 +16,7 @@ import { hash, plan, summary, workspace, type Workflow, type Result } from './mo
 
 type Options = {
   signal?: AbortSignal
+  gate?: DispatchGate
   retryOf?: string
   memory?: { allowed: string[], reader: MemoryReader }
   onStart?: (id: string) => void
@@ -23,11 +28,14 @@ export async function runFlow(store: Store, adapters: Adapter[], input: unknown,
   const revisions: Array<number | undefined> = []
   const scope = workspace()
   for (const step of config.steps) {
+    if(step.requires&&!candidates(store,step.requires,'workflow').includes(step.agent)) throw new Fault('PERMISSION_DENIED')
     for (const name of [step.agent, step.advisor]) {
       if (!name) continue
       const agent = store.agent(name)
       if (agent.here && agent.bound !== scope) throw new Fault('PERMISSION_DENIED')
-      authorizeAgent(agent, 'workflow')
+      const check = () => authorizeAgent(agent, 'workflow')
+      if (agent.account) accountContext.run(bindAccount(store,agent.account,agent.adapter,agent.provider),check)
+      else check()
       ids.push(agent.id)
       revisions.push(agent.revision)
     }
@@ -35,7 +43,13 @@ export async function runFlow(store: Store, adapters: Adapter[], input: unknown,
   if (config.sharedMemory && (!options.memory || ids.some(id => !options.memory?.allowed.includes(id)))) {
     throw new Fault('PERMISSION_DENIED')
   }
-  const core = new Core(store, adapters, config.sharedMemory ? options.memory?.reader : undefined)
+  const tracking=projects(store)
+  const core = new Core(store, adapters, config.sharedMemory ? options.memory?.reader : undefined, name=>{
+    const access=options.gate?.(name)
+    const p=tracking.current()
+    // A dependency can pass the worker's output to every other participant.
+    return {...access,handover:access?.handover!==false && !!p?.enabled && ids.every(id=>p.readers.includes(id))}
+  })
   const configHash = hash(JSON.stringify({ config, ids, ...(revisions.some(Boolean) && {revisions}) }))
   const prior = options.retryOf ? store.flow(options.retryOf) : undefined
   if (prior && (prior.configHash !== configHash || prior.workspace !== scope ||
@@ -75,7 +89,9 @@ export async function runFlow(store: Store, adapters: Adapter[], input: unknown,
   async function execute(row: Result) {
     let isolated: string | undefined
     try {
-      if (config.concurrency > 1) isolated = mkdtempSync(join(tmpdir(), 'hephaestus-step-'))
+      const requires=steps.get(row.id)?.requires
+      if(requires&&!candidates(store,requires,'workflow').includes(row.agent))throw new Fault('PERMISSION_DENIED')
+      if (config.concurrency > 1) isolated = mkdtempSync(join(tmpdir(), 'talos-step-'))
       await runStep(store, core, run, steps.get(row.id)!, row, isolated ?? process.cwd(), signal)
     } catch (error) {
       row.state = signal.aborted ? 'cancelled' : 'failed'

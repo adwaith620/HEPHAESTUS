@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { describe } from '../sdk.ts'
 import { existsSync } from 'node:fs'
 import { localOpenCodeEnvironment, nativeProfiles } from '../native/catalogue.ts'
@@ -16,7 +17,7 @@ function detected(rule: Manifest) {
   try {
     const override =
       Object.hasOwn(nativeProfiles, rule.adapter) &&
-      process.env['HEPHAESTUS_' + rule.adapter.toUpperCase() + '_FILE']
+      env['TALOS_' + rule.adapter.toUpperCase() + '_FILE']
     const file = override || resolveNative(name)
     if (!existsSync(file) || /copilot-shim/i.test(file)) return 'Not detected'
     return 'Executable found'

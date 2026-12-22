@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bot, Cable, LoaderCircle, MessageSquare, Plus, Save } from 'lucide-react'
-import { roles, type Agent, type Capabilities } from '../../contract.ts'
+import {roles} from '../../roles.ts'
+import type {Agent,Capabilities} from '../../contract.ts'
 import { api, message, type Props } from './api.ts'
 import { AgentSelect, Modal } from './common.tsx'
 import { Catalogue, Policy, useCatalogue, type Profile } from './catalogue.tsx'
@@ -13,7 +14,7 @@ const names: Record<string, string> = {
   claude: 'Claude Code',
   hermes: 'Hermes',
   acp: 'Generic ACP',
-  managed: 'Hephaestus managed',
+  managed: 'TALOS managed',
   kiro: 'Kiro',
   copilot: 'GitHub Copilot',
   opencode: 'OpenCode',
@@ -42,6 +43,9 @@ export function Connect({
   const available = index?.profiles.filter((p) => p.adapter === adapter) ?? []
   const key = provider || available.find((p) => p.active)?.provider || available[0]?.provider || ''
   const item = available.find((p) => p.provider === key && p.active) ?? available.find((p) => p.provider === key)
+  const [selectedAccount,pick] = useState(agent?.account??'')
+  const accounts=state.accounts.filter(a=>a.adapter===adapter&&a.provider===key)
+  const account=selectedAccount || undefined
   const [caps, catalog] = useState<Capabilities>()
   const [model, choose] = useState('')
   const [effort, level] = useState('')
@@ -57,7 +61,7 @@ export function Connect({
     wait(true)
     reset()
     try {
-      const info = await api('discover', { adapter, provider: key, model: id })
+      const info = account ? await api('inspectProfile',{id:account,model:id}) : await api('discover', { adapter, provider: key, model: id })
       catalog(info)
       const selected = id ?? (info.models.length === 1 ? info.models[0]!.id : '')
       choose(selected)
@@ -138,7 +142,7 @@ export function Connect({
     wait(true)
     fail('')
     const config = {
-      name,
+      name, account,
       displayName: displayName || undefined,
       adapter,
       provider: key,
@@ -182,6 +186,7 @@ export function Connect({
             disabled={!!agent}
             value={adapter}
             onChange={(e) => {
+              pick('')
               set(e.target.value)
               profile('')
               reset()
@@ -201,6 +206,7 @@ export function Connect({
             disabled={!!agent}
             value={key}
             onChange={(e) => {
+              pick('')
               profile(e.target.value)
               reset()
             }}
@@ -210,6 +216,11 @@ export function Connect({
             ))}
           </select>
         </label>
+        {!!accounts.length && <label>Account binding
+          <select value={selectedAccount} disabled={!!editing} onChange={e=>{pick(e.target.value);reset()}}>
+            <option value="">Launcher default</option>
+            {accounts.map(a=><option key={a.id} value={a.id} disabled={!a.permitted}>{a.name}{a.preferred?' · preferred':''}</option>)}
+          </select></label>}
         {item && <Policy item={item} />}
         <p>
           {fetchError ||
@@ -221,7 +232,7 @@ export function Connect({
                   ? 'Synthetic adapter. No inference.'
                   : 'Discovery may start a local session or request a model list. Credentials and executable paths stay in the launcher.')}
         </p>
-        <button className="outline" disabled={!item?.active} onClick={() => discover(agent?.model)}>
+        <button className="outline" disabled={(!account && !item?.active)} onClick={() => discover(agent?.model)}>
           {busy ? <LoaderCircle className="spin" /> : <Cable />}Discover models
         </button>
         {caps && (
@@ -321,10 +332,10 @@ export function Connect({
               Registration checks capabilities. Optional test sends a prompt without shared memory and may incur
               charges.
             </p>
-            <button className="outline" disabled={!model || !item?.active} onClick={probe}>
+            <button className="outline" disabled={!!account || !model || (!account && !item?.active)} onClick={probe}>
               {adapter === 'mock' ? 'Test offline fixture' : 'Test inference · uses quota'}
             </button>
-            <button className="primary" disabled={!name || !model || !item?.active} onClick={register}>
+            <button className="primary" disabled={!name || !model || (!account && !item?.active)} onClick={register}>
               {editing ? 'Save changes' : 'Register agent'}
             </button>
           </>

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { artifactReader, checksums, releaseName, verifyArtifacts } from '../tools/artifacts.ts'
 
 test('verification rejects linked, oversized and non-file inputs before reading them', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'heph-download-'))
+  const dir = mkdtempSync(join(tmpdir(), 'talos-download-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const read = artifactReader(dir)
   const file = join(dir, 'build.sha256')
@@ -22,7 +22,7 @@ test('verification rejects linked, oversized and non-file inputs before reading 
 
 test('stable and candidate versions have distinct safe artifact names', () => {
   for (const version of ['0.7.0-rc.2', '0.8.0-rc.1', '0.7.0', '1.0.0']) {
-    assert.equal(releaseName(version), 'hephaestus-' + version)
+    assert.equal(releaseName(version), 'talos-' + version)
   }
   for (const version of ['0.7', 'v1.0.0', '00.1.0', '1.0.0-rc.0', '../1.0.0', '0.7.0-dev']) {
     assert.throws(() => releaseName(version))

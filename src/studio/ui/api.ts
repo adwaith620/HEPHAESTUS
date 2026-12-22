@@ -1,7 +1,7 @@
 import type { Actions, ChatEvent, State } from '../actions.ts'
 export type { State, Report } from '../actions.ts'
 export type Props = { state: State, refresh: () => Promise<void>, notify: (message: string) => void }
-export type Page = 'Chat' | 'Agents' | 'Workflows' | 'Memory' | 'Runs' | 'Workspace' | 'Permissions'
+export type Page = 'Chat' | 'Agents' | 'Workflows' | 'Memory' | 'Runs' | 'Workspace' | 'Permissions' | 'Settings'
 
 const token = location.hash.slice(1) || sessionStorage.getItem('key') || ''
 if (location.hash) {
@@ -24,7 +24,7 @@ export function message(error: unknown) {
     INVALID_CONFIG: 'Check names, values and advisor relationships.',
     QUOTA_EXHAUSTED: 'This provider reports exhausted quota. Try again when it resets.',
     MEMORY_CONFLICT: 'The note changed. Reload it before reviewing your edit.',
-    VAULT_REQUIRED: 'Set HEPHAESTUS_VAULT to a separate directory and restart Studio.',
+    VAULT_REQUIRED: 'Set TALOS_VAULT to a separate directory and restart Studio.',
     DUPLICATE_NAME: 'That agent name is already in use.',
     PERMISSION_DENIED: 'Permission denied. Check agent policies and memory grants.',
     UNSAFE_PATH: 'Check the note ID and workspace paths.',

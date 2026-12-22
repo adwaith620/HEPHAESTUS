@@ -13,7 +13,9 @@ function tokens(text: string) {
     .filter(word => !stop.has(word)))
 }
 
-export function reader(fetch: (agent: Agent, scopes: Set<string>) => Match[]): MemoryReader {
+export type TokenIndex = Map<string,{revision:number,body:Set<string>}>
+// Bounded per-vault token index. Reuse only after the vault revalidates the file and scope.
+export function reader(fetch: (agent: Agent, scopes: Set<string>) => Match[], index: TokenIndex = new Map()): MemoryReader {
   const visible = (agent: Agent) => fetch(agent, new Set(['global', project(), 'agent:' + agent.id]))
   return {
     read(agent, id) {
@@ -24,9 +26,15 @@ export function reader(fetch: (agent: Agent, scopes: Set<string>) => Match[]): M
     search(agent, query) {
       const words = tokens(query)
       if (!words.size) return []
-      const ranked = visible(agent).map(item => {
+      const entries=visible(agent)
+      const allowed=new Set(entries.map(item=>item.id))
+      for(const id of index.keys())if(!allowed.has(id))index.delete(id)
+      const ranked = entries.map(item => {
         const title = tokens(item.id)
-        const body = tokens(item.body)
+        const prior=index.get(item.id)
+        const body=prior?.revision===item.revision?prior.body:tokens(item.body)
+        if(index.size>=256)index.delete(index.keys().next().value!)
+        index.set(item.id,{revision:item.revision,body})
         let score = 0
         for (const word of words) {
           if (title.has(word)) score += 4

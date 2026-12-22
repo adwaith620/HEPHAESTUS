@@ -1,5 +1,7 @@
 # Community adapter SDK v1
 
+New ACP identities use the talos- prefix. Existing legacy IDs still validate. Keep the manifest, pinned binary filename and agentInfo.name identical. See [migration](TALOS.md).
+
 Import [src/sdk.ts](../src/sdk.ts) from a source checkout. The v1 host contract exports Adapter, Execution, Connected, Selection, Capabilities, Agent, Response, normalized tool events, token usage, typed Fault codes, manifest and descriptor validators, a deterministic mock and registration helpers. The project remains a private npm package. Recheck changes to this contract before upgrading. A different major SDK descriptor is rejected. Compatible additions are optional.
 
 ## Two trust boundaries
@@ -8,10 +10,10 @@ A reviewed built-in is trusted TypeScript with full host rights. Implement disco
 
 For a separately installed, owner-reviewed local adapter use [the custom ACP path](ecosystem.md#owner-operated-acp). Use a private OS account and external network and filesystem restrictions. Never treat the descriptor as proof of sandboxing. Review every dependency, lockfile, package license, publisher signature and executable on each platform. Do not point this path at a hosted provider, subscription relay, interpreter or package launcher. The SDK offers no import-from-JSON facility.
 
-Set HEPHAESTUS_COMMUNITY in the trusted launcher to a descriptor like the following. Replace the digest with the independently verified binary hash. Set HEPHAESTUS_ACP_CUSTOM_VERSION and the identity and digest pins separately. A mismatch fails closed at registration and on use. The descriptor has no authority to grant memory, tool access, environment variables, credentials, shell commands or a policy exemption.
+Set TALOS_COMMUNITY in the trusted launcher to a descriptor like the following. Replace the digest with the independently verified binary hash. Set TALOS_ACP_CUSTOM_VERSION and the identity and digest pins separately. A mismatch fails closed at registration and on use. The descriptor has no authority to grant memory, tool access, environment variables, credentials, shell commands or a policy exemption.
 
 ```json
-{"sdk":1,"version":"1.0.0","id":"heph-example","transport":"acp-stdio","platforms":["linux"],"permissions":["prompt"],"auth":"none","sha256":"REPLACE_WITH_VERIFIED_SHA256"}
+{"sdk":1,"version":"1.0.0","id":"talos-example","transport":"acp-stdio","platforms":["linux"],"permissions":["prompt"],"auth":"none","sha256":"REPLACE_WITH_VERIFIED_SHA256"}
 ```
 
 Launch the application only after authorizing the reviewed implementation. Ensure the binary returns the exact identity in initialize, supports ACP v1 and exposes model configuration. Updating requires a new dependency review, version, hash and explicit approval. For removal, retire the instance, stop clients and revoke the permits, descriptor and binary profile. Removing the descriptor alone leaves any separately authorized custom profile in place.

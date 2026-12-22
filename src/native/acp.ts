@@ -1,7 +1,8 @@
+import { env } from '../config.ts'
 import { fileURLToPath } from 'node:url'
 import { version } from '../version.ts'
 import { Readable, Writable } from 'node:stream'
-import { ClientApp, ndJsonStream, PROTOCOL_VERSION, type NewSessionRequest, type SessionConfigOption } from '@agentclientprotocol/sdk'
+import type { NewSessionRequest, SessionConfigOption } from '@agentclientprotocol/sdk'
 import { Fault, identifier, sessionId, type Adapter, type Capabilities, type Connected, type Execution, type Selection } from '../contract.ts'
 import { withNative, type Launch, type NativeProcess } from './process.ts'
 
@@ -29,7 +30,10 @@ function readSelection(options: Options): Selection {
   return { model, effort: option(options, 'thought_level')?.current }
 }
 
-async function session(proc: NativeProcess, key: string, expected: string | undefined, model?: string, context?: Connected, cwd = process.cwd()) {
+const loadClient = () => import('@agentclientprotocol/sdk')
+
+async function session(sdk: Awaited<ReturnType<typeof loadClient>>, proc: NativeProcess, key: string, expected: string | undefined, model?: string, context?: Connected, cwd = process.cwd()) {
+  const { ClientApp, ndJsonStream, PROTOCOL_VERSION } = sdk
   let run: Execution | undefined
   let active = false
   let id: string
@@ -72,7 +76,7 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
   const { agent } = app.connect(stream)
   const init = await agent.request('initialize', {
     protocolVersion: PROTOCOL_VERSION, clientCapabilities: {},
-    clientInfo: { name: 'hephaestus', version },
+    clientInfo: { name: 'talos', version },
   })
   if (init.protocolVersion !== PROTOCOL_VERSION) throw new Fault('PROTOCOL_ERROR')
   if (expected && init.agentInfo?.name !== expected) throw new Fault('INTEGRITY_FAILED')
@@ -83,8 +87,8 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
   // The peer owns stdio server startup. Never take commands from a registry,
   // model, browser or workspace. No external tools during a team workflow.
   if (key === 'acp' && context?.mode === 'single' && context.agent.tools !== 'off' &&
-      process.env.HEPHAESTUS_ACP_TEXT_TOOLS === context.agent.name) {
-    base.mcpServers.push({name:'hephaestus-text',command:process.execPath,
+      env.TALOS_ACP_TEXT_TOOLS === context.agent.name) {
+    base.mcpServers.push({name:'talos-text',command:process.execPath,
       args:[fileURLToPath(new URL('./text-mcp.ts',import.meta.url))],env:[]})
   }
   let options: Options
@@ -137,7 +141,7 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
   const mode = option(options, 'mode')
   // Some clients (including OpenCode) start in a write-capable build mode.
   // Only move to an explicitly advertised plan mode. Never auto-approve.
-  const preferred = requirePlan ? 'plan' : key === 'acp' && process.env.HEPHAESTUS_ACP_CUSTOM_MODE
+  const preferred = requirePlan ? 'plan' : key === 'acp' && env.TALOS_ACP_CUSTOM_MODE
   if (preferred) {
     if (!safeMode(preferred) || !mode?.values.includes(preferred)) throw new Fault('PERMISSION_DENIED')
     await set('mode', preferred)
@@ -165,8 +169,9 @@ async function session(proc: NativeProcess, key: string, expected: string | unde
 export function acpAdapter(key: string, command: (provider: string) => Launch): Adapter {
   async function executeConnected(context: Connected) {
     const launch = command(context.agent.provider)
+    const sdk = await loadClient()
     return withNative(launch, context.signal, async proc => {
-      const { response } = await session(proc, key, launch.identity, context.agent.model, context, context.cwd)
+      const { response } = await session(sdk, proc, key, launch.identity, context.agent.model, context, context.cwd)
       if (!response) throw new Fault('INVALID_RESPONSE')
       return response
     }, context.cwd)
@@ -176,7 +181,8 @@ export function acpAdapter(key: string, command: (provider: string) => Launch): 
     executeConnected,
     async discover(provider, signal, model, cwd) {
       const launch = command(provider)
-      return withNative(launch, signal, async proc => (await session(proc, key, launch.identity, model, undefined, cwd)).info, cwd)
+      const sdk = await loadClient()
+      return withNative(launch, signal, async proc => (await session(sdk, proc, key, launch.identity, model, undefined, cwd)).info, cwd)
     },
     execute: run => executeConnected({ ...run, prepare: () => run }),
   }

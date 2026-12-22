@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { env } from '../config.ts'
+import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { Fault, identifier, type Adapter, type Execution } from '../contract.ts'
 import { bounded } from '../registry.ts'
@@ -36,8 +37,8 @@ const settings = z.strictObject({
 export function profile(provider: string) {
   if (!['ollama', 'lmstudio', 'openai', 'custom', 'private', 'llamacpp'].includes(provider))
     throw new Fault('UNSUPPORTED_PROVIDER')
-  const prefix = 'HEPHAESTUS_MANAGED_' + provider.toUpperCase()
-  const raw = process.env[prefix]
+  const prefix = 'TALOS_MANAGED_' + provider.toUpperCase()
+  const raw = env[prefix]
   if (!raw) throw new Fault('PROVIDER_UNCONFIGURED')
   const parsed = settings.safeParse(
     (() => {
@@ -65,11 +66,11 @@ export function profile(provider: string) {
   }
   if (
     (provider === 'private' || provider === 'custom' || provider === 'llamacpp') &&
-    url === process.env.HEPHAESTUS_API_FREELLM_URL?.replace(/\/$/, '')
+    url === env.TALOS_API_FREELLM_URL?.replace(/\/$/, '')
   )
     throw new Fault('INVALID_ENDPOINT')
   if (provider === 'private') {
-    const host = process.env.HEPHAESTUS_MANAGED_PRIVATE_HOST ?? ''
+    const host = env.TALOS_MANAGED_PRIVATE_HOST ?? ''
     if (
       !/^inference\.[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) ||
       /freellm|localhost|\.internal$|\.local$/.test(host) ||
@@ -78,7 +79,7 @@ export function profile(provider: string) {
       throw new Fault('INVALID_ENDPOINT')
   }
   const remote = provider === 'openai' || provider === 'private'
-  const key = process.env[prefix + '_KEY']
+  const key = env[prefix + '_KEY']
   if (remote && (!key || /\s/.test(key) || key.length > 4096)) throw new Fault('AUTH_REQUIRED')
   if (key && raw.includes(key)) throw new Fault('INVALID_CONFIG')
   if (!remote && key) throw new Fault('INVALID_CONFIG')
@@ -140,7 +141,8 @@ export function managed(): Adapter {
     const { model, effort } = run.configured
     authorize('managed', provider, run.mode, model)
     const { cfg, endpoint } = profile(provider)
-    const binding = JSON.stringify([endpoint.url, cfg, model, effort])
+    const binding = JSON.stringify([run.agent.account, endpoint.url,
+      endpoint.key && createHash('sha256').update(endpoint.key).digest('hex'), cfg, model, effort])
     if (!Object.hasOwn(cfg.models, model) || (effort && !cfg.models[model]?.includes(effort)))
       throw new Fault('INVALID_CONFIG')
     for (const [id, value] of sessions) if (value.expires <= Date.now()) sessions.delete(id)

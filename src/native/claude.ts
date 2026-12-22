@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Fault, identifier, sessionId, type Adapter, type Execution, type Response } from '../contract.ts'
@@ -103,7 +104,7 @@ export function claude(launch?: Launch): Adapter {
       // Claude Code has no portable catalog for native sign-ins. Require the
       // operator's exact model list, then check the CLI's own reports at runtime.
       const models = gateway ? await listModels(gateway, signal, true, selected)
-        : Array.from(effortMap(process.env.HEPHAESTUS_CLAUDE_MODELS), ([id, efforts]) => ({ id, efforts }))
+        : Array.from(effortMap(env.TALOS_CLAUDE_MODELS), ([id, efforts]) => ({ id, efforts }))
       if (!gateway && !models.length) throw new Fault('PROVIDER_UNCONFIGURED')
       if (models.some(m => m.id.startsWith('-') ||
           m.efforts.some(e => !['low', 'medium', 'high', 'xhigh', 'max'].includes(e)))) {

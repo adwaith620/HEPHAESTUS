@@ -52,7 +52,7 @@ export function Policy({ item }: { item: Profile }) {
         <p>{item.controls.join(' · ')}. Authentication stays in the native client or launcher.</p>
         {item.classification === 'VERIFIED_CONDITIONAL' && (
           <p>
-            After review, set HEPHAESTUS_PERMITS in the launcher for{' '}
+            After review, set TALOS_PERMITS in the launcher for{' '}
             {item.modes.map((m) => [item.adapter, item.provider, item.auth, m].join('/')).join(', ')}.
           </p>
         )}

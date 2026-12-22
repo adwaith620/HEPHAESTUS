@@ -1,3 +1,4 @@
+import { env } from '../config.ts'
 import { readFileSync } from 'node:fs'
 import { Fault, type Adapter } from '../contract.ts'
 import { openVault, permitted } from '../brain/commands.ts'
@@ -25,7 +26,7 @@ export async function flowCommand(store: Store, adapters: Adapter[], args: strin
   if (verb === 'list') return store.flows()
   if (verb === 'show') return summary(store.flow(value))
   if (verb === 'cancel') return store.cancelFlow(value)
-  if (process.env.HEPHAESTUS_VAULT) assertSeparateWorkspace(process.env.HEPHAESTUS_VAULT)
+  if (env.TALOS_VAULT) assertSeparateWorkspace(env.TALOS_VAULT)
   const config = verb === 'ask' ? assignment(value) : plan(configuration(verb === 'retry' ? path : value))
   const vault = config.sharedMemory ? openVault() : undefined
   try {

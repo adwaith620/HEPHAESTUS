@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { wordCount } from '../providers/text-tools.ts'
 import { version } from '../version.ts'
 
-const server = new McpServer({ name: 'hephaestus-text', version })
+const server = new McpServer({ name: 'talos-text', version })
 server.registerTool(
   'word_count',
   {

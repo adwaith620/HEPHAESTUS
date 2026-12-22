@@ -1,3 +1,4 @@
+import { memoryIntent } from '../../brain/intent.ts'
 import { useEffect, useState } from 'react'
 import { BrainCircuit, FileText, History, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { api, message, type Props } from './api.ts'
@@ -15,6 +16,8 @@ function visible(text: string | null) {
   )
 }
 export function Memory({ state, notify, refresh }: Props) {
+  const [request,typeRequest]=useState('')
+  const [result,display]=useState('')
   const [notes, list] = useState<Entry[]>([])
   const [revisions, history] = useState<Entry[]>([])
   const [current, choose] = useState<Entry>()
@@ -49,6 +52,33 @@ export function Memory({ state, notify, refresh }: Props) {
   }, [state.vault])
   function select(n?: Entry) {
     if (!dirty || confirm('Discard this unsaved edit?')) load(n)
+  }
+  async function interpret(){
+    const intent=memoryIntent(request)
+    if(!intent)return notify('Use a command from the examples and a lowercase note ID.')
+    if(intent.type==='progress'){
+      const p=await api('progress')
+      display(JSON.stringify({project:p.current,latest:p.timeline[0]},null,2))
+      return
+    }
+    if(intent.type==='preferences'||intent.type==='project'){
+      const found=notes.filter(n=>!n.pending&&n.note&&(intent.type==='preferences'?n.note.category==='preference':n.note.scope===state.project))
+      display(found.map(n=>n.id+' · '+n.note?.body).join('\n')||'No saved notes found.')
+      return
+    }
+    const entry=notes.find(n=>n.id===intent.id)
+    if(entry?.pending||!!entry?.note!==(intent.type==='forget'||intent.update))return notify('Check the note ID and whether it already exists.')
+    if(dirty&&!confirm('Replace the unsaved draft?'))return
+    display('')
+    load(entry)
+    typeRequest('')
+    if(intent.type==='forget')return notify('Check the selected note, then choose Forget to review deletion.')
+    name(intent.id)
+    write(intent.body)
+    classify(entry?.note?.category??intent.category)
+    restrict(entry?.note?.scope??(intent.scope==='project'?state.project:intent.scope))
+    mark(true)
+    notify('Draft ready for review.')
   }
   async function preview(action: string, target?: number) {
     wait(true)
@@ -100,7 +130,7 @@ export function Memory({ state, notify, refresh }: Props) {
               className="primary"
               onClick={async () => {
                 if (
-                  !confirm('Create or open this vault for the workspace? Existing HEPHAESTUS_READERS grants apply.')
+                  !confirm('Create or open this vault for the workspace? Existing TALOS_READERS grants apply.')
                 )
                   return
                 try {
@@ -116,7 +146,7 @@ export function Memory({ state, notify, refresh }: Props) {
           </>
         )}
         <p>
-          To use an existing vault elsewhere, set HEPHAESTUS_VAULT to its absolute path outside this workspace and
+          To use an existing vault elsewhere, set TALOS_VAULT to its absolute path outside this workspace and
           restart Studio.
         </p>
       </div>
@@ -164,6 +194,15 @@ export function Memory({ state, notify, refresh }: Props) {
             </button>
           )}
         </div>
+        <details>
+          <summary>Memory commands</summary>
+          <p>Remember this preference style: Short titles · Recall my preferences · Update this memory style: Sentence case · Forget style · Resume my previous project</p>
+          <div className="row">
+            <input aria-label="Memory command" value={request} onChange={e=>typeRequest(e.target.value)}/>
+            <button onClick={()=>void interpret().catch(e=>notify(message(e)))}>Preview command</button>
+          </div>
+          {result&&<pre>{visible(result)}</pre>}
+        </details>
         {current?.pending && <p role="alert">Pending revision. Reconcile it with the CLI brain recover command.</p>}
         {revisions.length > 0 && (
           <section>
@@ -237,6 +276,12 @@ export function Memory({ state, notify, refresh }: Props) {
             </select>
           </label>
         </div>
+          <label>Import selected text into draft<input type="file" accept=".txt,.md,.json" onChange={async e=>{
+            const file=e.target.files?.[0]
+            if(!file)return
+            if(file.size>120*1024)return notify('Select a text excerpt under 120 KiB.')
+            if(confirm('Replace the draft with this file? Review it before saving.')){write(await file.text());mark(true)}
+          }}/></label>
         <label>
           Markdown
           <textarea
@@ -249,7 +294,7 @@ export function Memory({ state, notify, refresh }: Props) {
             }}
           />
         </label>
-        <p>No automatic updates. Forgotten notes remain in local history.</p>
+        <p>Personal notes require approval. Forgotten notes remain in local history.</p>
         <div className="row wrap">
           {current?.note && (
             <>
@@ -257,6 +302,13 @@ export function Memory({ state, notify, refresh }: Props) {
                 <Trash2 />
                 Forget
               </button>
+              <button onClick={()=>{
+                const link=document.createElement('a')
+                link.href=URL.createObjectURL(new Blob([current.note!.body],{type:'text/plain'}))
+                link.download=current.id+'.md'
+                link.click()
+                setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+              }}>Export body</button>
               <button onClick={() => preview('adopt')}>Review external edit</button>
             </>
           )}

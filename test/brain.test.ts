@@ -20,8 +20,8 @@ const put = (id: string, body: string, scope = 'global') => ({
 const config = { name: 'Atlas', adapter: 'mock', model: 'mock-v1', provider: 'offline' }
 
 async function setup(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), 'hephaestus-brain-'))
-  const notes = join(root, 'Hephaestus')
+  const root = mkdtempSync(join(tmpdir(), 'talos-brain-'))
+  const notes = join(root, 'TALOS')
   const vault = new Vault(root)
   const store = new Store(':memory:')
   t.after(() => {
@@ -51,7 +51,7 @@ test('explicit approval binds exact Markdown, scope and previous bytes, includin
     return true
   })
   assert.equal(readFileSync(path, 'utf8'), accepted)
-  assert.match(accepted, /^---\nhephaestus: 1\nid: "database"\nrevision: 1/)
+  assert.match(accepted, /^---\ntalos: 1\nid: "database"\nrevision: 1/)
   assert.match(accepted, /\[\[PostgreSQL\]\]/)
   await assert.rejects(vault.change({ action: 'forget', id: 'database' }, async () => false), /APPROVAL_REQUIRED/)
   assert.equal(readFileSync(path, 'utf8'), accepted)
@@ -145,7 +145,7 @@ test('unsafe paths, links, reserved names and obvious secrets fail closed', asyn
   mkdirSync(other)
   const linked = join(root, 'linked')
   mkdirSync(linked)
-  symlinkSync(other, join(linked, 'Hephaestus'), process.platform === 'win32' ? 'junction' : 'dir')
+  symlinkSync(other, join(linked, 'TALOS'), process.platform === 'win32' ? 'junction' : 'dir')
   assert.throws(() => new Vault(linked), /UNSAFE_PATH/)
   assert.ok(!existsSync(join(other, 'redirect.md')))
   assert.equal(readFileSync(source, 'utf8'), 'original')

@@ -1,3 +1,6 @@
+import { Setup } from './setup.tsx'
+import { Settings } from './settings.tsx'
+import { Settings2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -33,6 +36,7 @@ const navigation: [Page, LucideIcon][] = [
   ['Memory', BrainCircuit],
   ['Permissions', ShieldCheck],
   ['Workspace', FolderGit2],
+  ['Settings', Settings2],
 ]
 
 function Runs({ state, notify, refresh, resume }: Props & { resume: (target: Destination) => void }) {
@@ -166,8 +170,8 @@ function System({ state, notify, permissions }: Props & { permissions: boolean }
             <p>{state.vault ?? 'No vault configured'}</p>
             <p>Granted readers · {state.readers.join(', ') || 'None'}</p>
             <p>
-              Only the local user can approve an exact change in Memory. Grants come from HEPHAESTUS_READERS at
-              launch. Private notes are excluded from agent retrieval.
+              Only the local user can approve an exact change in Memory. Note readers come from TALOS_READERS at launch.
+              Project handover and remote grants are managed separately in Settings. Private notes stay local.
             </p>
           </article>
           <article className="card">
@@ -252,10 +256,12 @@ function App() {
   useEffect(() => {
     void refresh()
     const timer = setInterval(
-      refresh,
+      ()=>{if(!document.hidden)void refresh()},
       state?.active.length || state?.flows.some((f) => f.state === 'running') ? 900 : 3500,
     )
-    return () => clearInterval(timer)
+    const foreground=()=>{if(!document.hidden)void refresh()}
+    document.addEventListener('visibilitychange',foreground)
+    return () => {clearInterval(timer);document.removeEventListener('visibilitychange',foreground)}
   }, [refresh, state?.active.length, state?.flows[0]?.state])
   useEffect(() => {
     if (!toast) return
@@ -265,7 +271,7 @@ function App() {
   if (!state)
     return (
       <div className="empty">
-        <h1>Hephaestus Studio</h1>
+        <h1>TALOS Studio</h1>
         {offline || 'Connecting to the local engine…'}
       </div>
     )
@@ -285,10 +291,10 @@ function App() {
       <aside className="side">
         <div className="brand">
           <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
-            <path d="M3 4h8v11h9l-5 7h-4v10H3zM25 4h8v28h-8V21h-8l5-7h3zM14 2h8l-5 10h-3z" />
+            <path d="M2 4h32v7H22v21h-8V11H2zM4 14h7v6zM32 14h-7v6z" />
           </svg>
           <div>
-            Hephaestus<small>STUDIO</small>
+            TALOS<small>STUDIO</small>
           </div>
         </div>
         <button className="workspace" title={state.path} onClick={() => go('Workspace')}>
@@ -313,7 +319,7 @@ function App() {
           <div>
             {offline ? 'Disconnected' : 'Local engine'}
             <small>Studio v{state.release}</small>
-            <small>{state.repository}</small>
+            <small title={state.repository}>@adwaith620/talos</small>
           </div>
         </div>
       </aside>
@@ -342,11 +348,13 @@ function App() {
         </div>
         {page === 'Agents' && <Agents {...props} add={add} talk={(name) => talk({ name })} />}
         {page === 'Runs' && <Runs {...props} resume={talk} />}
+        {page === 'Settings' && <Settings {...props} />}
         {page === 'Memory' && <Memory {...props} />}
         {(page === 'Workspace' || page === 'Permissions') && (
           <System {...props} permissions={page === 'Permissions'} />
         )}
       </main>
+      {!state.onboarded && <Setup {...props} go={go}/>}
       {modal === 'agent' && <Connect {...props} close={() => show('')} />}
       {modal === 'help' && (
         <Modal title="Studio guide" close={() => show('')}>

@@ -1302,3 +1302,15 @@ dialog header {
     margin-bottom: 12px;
   }
 }
+
+.settings { max-width: 960px; overflow-wrap: anywhere; }
+.settings fieldset { min-width: 0; }
+.settings .row { flex-wrap: wrap; align-items: end; }
+.settings label { display: grid; gap: 5px; min-width: 0; }
+.settings code { white-space: pre-wrap; }
+.settings button:not(.primary) { border: 1px solid var(--line); padding: 7px 12px; border-radius: 6px; }
+.settings label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:8px; }
+.settings input[type="checkbox"] { width:16px; height:16px; padding:0; margin:0; box-shadow:none; }
+.settings > .row { align-items:center; }
+.settings > details.card { padding-block:10px; }
+.settings pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:24rem; overflow:auto; }

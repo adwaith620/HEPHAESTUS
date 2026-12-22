@@ -13,19 +13,19 @@ import { hermes } from '../src/native/hermes.ts'
 import { resolveNative } from '../src/native/process.ts'
 
 function setup(t: TestContext, type: 'codex' | 'antigravity' | 'hermes' | 'acp' | 'kiro' | 'copilot' | 'opencode', scenario: string, openCodeProvider = 'ollama') {
-  const dir = mkdtempSync(join(tmpdir(), 'hephaestus-peer-'))
+  const dir = mkdtempSync(join(tmpdir(), 'talos-peer-'))
   const log = join(dir, 'methods')
   const store = new Store(':memory:')
-  process.env.HEPHAESTUS_TEST_PRIVATE = 'PRIVATE'
+  process.env.TALOS_TEST_PRIVATE = 'PRIVATE'
   t.after(() => {
-    delete process.env.HEPHAESTUS_TEST_PRIVATE
+    delete process.env.TALOS_TEST_PRIVATE
     store.close()
     rmSync(dir, { recursive: true, force: true })
   })
   const launch = { identity: 'peer', file: process.execPath, args: [resolve('test/fixtures/harness.mjs'), scenario, log] }
   if (type === 'acp') {
-    process.env.HEPHAESTUS_ACP_TEST_PEER = JSON.stringify([launch.file, ...launch.args])
-    t.after(() => { delete process.env.HEPHAESTUS_ACP_TEST_PEER })
+    process.env.TALOS_ACP_TEST_PEER = JSON.stringify([launch.file, ...launch.args])
+    t.after(() => { delete process.env.TALOS_ACP_TEST_PEER })
   }
   const adapter = { codex: codex(launch), antigravity: antigravity(launch), hermes: hermes(launch), acp: acpAdapter('acp', () => launch),
     kiro: acpAdapter('kiro', () => launch), copilot: acpAdapter('copilot', () => launch),
@@ -110,7 +110,7 @@ test('generic ACP switches build to advertised plan and rejects mid-turn escalat
 
 test('custom ACP closes discovery sessions and attaches only the selected stateless MCP server', async t => {
   const old = process.env
-  process.env = {...old, HEPHAESTUS_ACP_TEXT_TOOLS:'Test',HEPHAESTUS_ACP_CUSTOM_MODE:'plan'}
+  process.env = {...old, TALOS_ACP_TEXT_TOOLS:'Test',TALOS_ACP_CUSTOM_MODE:'plan'}
   t.after(()=>{process.env=old})
   const { core, config, log } = setup(t,'acp','plan')
   await core.register(config)
@@ -118,7 +118,7 @@ test('custom ACP closes discovery sessions and attaches only the selected statel
   assert.doesNotMatch(log(), /text-mcp/)
   assert.equal((await core.run(config.name,'task')).task.state,'succeeded')
   assert.match(log(), /text-mcp/)
-  process.env.HEPHAESTUS_ACP_CUSTOM_MODE='build'
+  process.env.TALOS_ACP_CUSTOM_MODE='build'
   assert.equal((await core.run(config.name,'task')).task.error,'PERMISSION_DENIED')
 })
 
@@ -155,12 +155,12 @@ test('startup failures expose only stable codes', async t => {
 })
 
 test('relative executable overrides cannot select a repository executable', () => {
-  const original = process.env.HEPHAESTUS_CODEX
+  const original = process.env.TALOS_CODEX
   try {
-    process.env.HEPHAESTUS_CODEX = './codex'
+    process.env.TALOS_CODEX = './codex'
     assert.throws(() => resolveNative('codex'), /NATIVE_MISSING/)
   } finally {
-    if (original === undefined) delete process.env.HEPHAESTUS_CODEX
-    else process.env.HEPHAESTUS_CODEX = original
+    if (original === undefined) delete process.env.TALOS_CODEX
+    else process.env.TALOS_CODEX = original
   }
 })

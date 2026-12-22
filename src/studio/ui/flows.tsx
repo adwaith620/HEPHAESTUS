@@ -24,7 +24,7 @@ import type { Spec, Step } from '../../flow/model.ts'
 import { Graph, title, type Layout } from './graph.tsx'
 
 type Draft = { name: string; spec: Spec; layout: Layout }
-import { roles } from '../../contract.ts'
+import { roles } from '../../roles.ts'
 function step(id: string, role: Step['role'], instruction: string, ...needs: string[]): Step {
   return { id, role, instruction, agent: '', needs }
 }
@@ -472,6 +472,17 @@ export function Workflows({
                   onChange={(e) => edit({ instruction: e.target.value })}
                 />
               </label>
+              <details>
+                <summary>Required capabilities <span className="count">{picked.requires?.length??0}</span></summary>
+                <label>One capability ID per line
+                  <textarea defaultValue={picked.requires?.join('\n')} placeholder="runtime/sessions"
+                    onChange={e=>{
+                      const ids=e.target.value.split('\n').map(id=>id.trim()).filter(Boolean)
+                      edit({requires:ids.length?ids:undefined})
+                    }}/>
+                </label>
+                <p>Copy IDs from Settings. Only eligible agents can start this step.</p>
+              </details>
               <details open={!!picked.advisor}>
                 <summary>
                   <UserRoundIcon />

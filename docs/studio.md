@@ -1,13 +1,13 @@
-# Hephaestus Studio
+# TALOS Studio
 
 Studio is a local graphical interface to the same agent registry, tasks, workflows and Markdown vault as the CLI. Use a trusted checkout and an up-to-date Node 24 or 26 release. Installation is described in the [quick start](../README.md#run-locally).
 
 ```sh
-npm ci --ignore-scripts
+npm run setup
 npm run studio
 ```
 
-Open the private link printed in the terminal. Keep the terminal running and press Ctrl+C to stop. The link gives full local operator access, including the ability to invoke real agents. Keep it out of logs, screenshots and chat. A restart creates a new port and key. Studio has no public or remote mode.
+Open the private link printed in the terminal. Keep the terminal running and press Ctrl+C to stop. The link gives full local operator access, including the ability to invoke real agents. Keep it out of logs, screenshots and chat. A restart creates a new port and key. Keep Studio private. The separate [TALOS MCP listener](TALOS.md#9e--talos-mcp) is opt-in. See [desktop and background controls](TALOS.md#9f--desktop).
 
 ![Studio with the unassigned research workflow template, connections, timeline and step editor](studio.png)
 
@@ -15,7 +15,7 @@ Open the private link printed in the terminal. Keep the terminal running and pre
 
 The default workspace is the checkout. To run against another trusted directory, launch from the checkout with `npm run studio -- "/absolute/path/to/project"`. One server owns one workspace. Restart to switch. Workspace displays the actual path, loaded adapters and recorded task counts. **Inspect changes** runs read-only Git status and staged and unstaged diffs for the selected directory. It omits untracked file contents and refuses very large diffs. Review repository settings first. Git filters and native agents run under your OS account.
 
-Use a private absolute `HEPHAESTUS_HOME` for a separate registry. The registry is shared across workspaces within that home. Workspace-specific team settings, saved workflows and run history follow the canonical directory. Use a separate home and vault for unrelated trust boundaries.
+Use a private absolute `TALOS_HOME` for a separate registry. The registry is shared across workspaces within that home. Workspace-specific team settings, saved workflows and run history follow the canonical directory. Use a separate home and vault for unrelated trust boundaries.
 
 ## Connect and chat
 
@@ -35,20 +35,20 @@ Use a private absolute `HEPHAESTUS_HOME` for a separate registry. The registry i
 
 ## Manage shared memory
 
-In **Memory**, choose **Use local vault** to explicitly open or create the fixed StudioVault directory in the private state folder. This selection is remembered for this workspace. Alternatively, set `HEPHAESTUS_VAULT` before starting Studio to select an existing absolute directory outside the workspace. The environment choice takes precedence. The CLI uses the environment variable, so point it at the same folder to share the vault.
+In **Memory**, choose **Use local vault** to explicitly open or create the fixed StudioVault directory in the private state folder. This selection is remembered for this workspace. Alternatively, set `TALOS_VAULT` before starting Studio to select an existing absolute directory outside the workspace. The environment choice takes precedence. The CLI uses the environment variable, so point it at the same folder to share the vault.
 
-Set `HEPHAESTUS_READERS` before launch to a comma-separated list of registered names to grant retrieval. Inspect the grants in **Permissions**. Private notes stay out of agent retrieval. Team runs require explicit shared memory and grants for every participant. Register only trusted agents under granted names.
+Set `TALOS_READERS` before launch to a comma-separated list of registered names to grant retrieval. Inspect the grants in **Permissions**. Private notes stay out of agent retrieval. Team runs require explicit shared memory and grants for every participant. Register only trusted agents under granted names.
 
 Search by note ID, body or category. Select a scope and category, edit Markdown and review the exact change. Approval expires after two minutes. A changed revision invalidates the preview. **History** can restore a prior revision with a new approval. **Forget** removes the current Markdown file while retaining history. Review edits made in Obsidian before adopting them. For crash recovery see [Shared AI Brain](brain.md). Native permission requests remain denied by the bridge. The browser cannot relax native tool restrictions.
 
 ## Verification
 
-`npm run verify` runs type checking and offline tests including loopback authentication, workspace scoping, request validation, approval replay, conflicts and cancellation. `npm run test:studio` uses Playwright Core and an installed Microsoft Edge by default. Set `STUDIO_BROWSER=chrome` to use installed Chrome. With HEPHAESTUS_LIVE unset it uses only the offline mock, a temporary directory, a disposable vault and in-memory registry.
+`npm run verify` runs type checking and offline tests including loopback authentication, workspace scoping, request validation, approval replay, conflicts and cancellation. `npm run test:studio` uses Playwright Core and an installed Microsoft Edge by default. Set `STUDIO_BROWSER=chrome` to use installed Chrome. With TALOS_LIVE unset it uses only the offline mock, a temporary directory, a disposable vault and in-memory registry.
 
 The current test uses two separate Codex registrations with single and workflow permits under [the current policy](PROVIDER_COMPLIANCE.md). To exercise it, discover exact local options first and set the following variables in a trusted shell. The test uses real provider quota. The example uses PowerShell.
 
 ```powershell
-$env:HEPHAESTUS_LIVE = 'studio-codex'
+$env:TALOS_LIVE = 'studio-codex'
 $env:LIVE_CODEX_MODEL = 'CODEX_MODEL_ID'
 $env:LIVE_CODEX_EFFORT = 'CODEX_EFFORT'
 npm run test:studio

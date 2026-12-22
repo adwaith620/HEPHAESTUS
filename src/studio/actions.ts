@@ -1,3 +1,8 @@
+import { remote } from '../remote.ts'
+import { projects } from '../projects.ts'
+import { inventory,annotate,candidates,allowRoute } from '../inventory.ts'
+import { accounts } from '../profiles.ts'
+import { env } from '../config.ts'
 import { cached, refreshRegistry } from '../registry.ts'
 import { catalogue, runtimeHint } from './catalogue.ts'
 import { execFile } from 'node:child_process'
@@ -59,7 +64,8 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
   const scope = workspace()
   const settings = store.studio(scope)
   const enabled = settings.list().some(item => item.name === 'local-vault' && item.data === true)
-  let root = process.env.HEPHAESTUS_VAULT || (enabled ? localVault : undefined)
+  const savedVault=z.string().optional().parse(settings.get('vault-path'))
+  let root = env.TALOS_VAULT || savedVault || (enabled ? localVault : undefined)
   if (root) assertSeparateWorkspace(root)
   let vault = root ? new Vault(root) : undefined
   const core = new Core(store, adapters)
@@ -104,7 +110,40 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
   function registryView(data: NonNullable<ReturnType<typeof cached>>) {
     return {...data, agents: data.agents.map(a => ({...a, installed:runtimeHint(a.id)}))}
   }
+  const manager=accounts(store)
+  const gateway=remote(store,adapters,brain)
   const actions = {
+    shutdown(){throw new Fault('PERMISSION_DENIED')},
+    shareableNotes(){
+      return brain().catalog().filter(n=>!n.pending&&n.note?.scope===project()).map(({id,revision})=>({id,revision}))
+    },
+    remoteStatus:gateway.status,enableRemote:gateway.enable,disableRemote:gateway.disable,pair:gateway.register,
+    revoke:gateway.revoke,reviewProposal:gateway.review,decideProposal:gateway.decide,
+    progress(){
+      const p=projects(store)
+      return {current:p.current(),timeline:p.timeline().slice(0,100),registered:p.list().map(v=>({id:v.id,name:v.name,path:v.path}))}
+    },
+    track(data:unknown){
+      if(!root) throw new Fault('VAULT_REQUIRED')
+      return projects(store).configure(data,root)
+    },
+    reconcile(){return projects(store).recover()},
+    setup(data:unknown){
+      const input=z.strictObject({complete:z.boolean(),background:z.boolean()}).parse(data)
+      settings.save('background',input.background)
+      settings.save('onboarding',input.complete)
+      return true
+    },
+    async diagnostics(){return (await import('../maintenance.ts')).doctor()},
+    profiles(){return manager.view().map(p=>({...p,items:inventory(store,p.id)}))},
+    allowRoute(data:unknown){return allowRoute(store,data)},
+    annotate(data:unknown){return annotate(store,data)},
+    route(data:unknown){return candidates(store,z.array(z.string()).min(1).max(12).parse(data))},
+    profile(data:unknown){return manager.change(data)},
+    inspectProfile(data:unknown){
+      const {id,model}=byId.extend({model:identifier.optional()}).parse(data)
+      return core.inspect(id,shutdown.signal,model)
+    },
     catalogue() {
       const data = cached(store)
       return { profiles:catalogue(adapters,store.agents().filter(a => !a.here || a.bound === scope)),
@@ -156,7 +195,9 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
       const allowed = permitted(store)
       const { tasks, flows } = store.timeline(scope)
       return {
-        release: version, repository,
+        release: version, repository,platform:process.platform,
+        onboarded:z.boolean().optional().parse(settings.get('onboarding'))??(agents.length>0),background:settings.get('background')===true,
+        accounts: manager.view().map(({id,name,adapter,provider,preferred,permitted})=>({id,name,adapter,provider,preferred,permitted})),
         workspace: basename(cwd), path: cwd, version: process.version,
         adapters: adapters.map(a => a.key), agents, vault: root ?? null, localVault: localVault ?? null,
         categories: note.shape.category.options, project: project(),
@@ -286,7 +327,7 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
   }
   return {
     check, actions, chat, stop: () => shutdown.abort(),
-    async close() { await Promise.allSettled([...flows]); vault?.close() },
+    async close() { await gateway.disable();await Promise.allSettled([...flows]); vault?.close() },
   }
 }
 
