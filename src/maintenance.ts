@@ -186,7 +186,10 @@ export async function restore(source: string, home: string) {
         UPDATE studio SET data=json_set(data,'$.enabled',json('false')) WHERE workspace='projects';
         INSERT OR REPLACE INTO studio(workspace,name,data)
           SELECT workspace,'restored-vault-path',data FROM studio WHERE name='vault-path';
-        DELETE FROM studio WHERE workspace LIKE 'tracking:%' OR name='vault-path' OR (workspace LIKE 'accounts:%' AND name LIKE 'routing:%');
+        UPDATE studio SET data=json_remove(data,'$.checked','$.info','$.reset','$.plan','$.unavailable','$.error')
+          WHERE workspace LIKE 'accounts:%' AND name LIKE 'account:%';
+        DELETE FROM studio WHERE workspace LIKE 'tracking:%' OR name='vault-path'
+          OR (workspace LIKE 'accounts:%' AND (name LIKE 'routing:%' OR name LIKE 'inventory:%' OR name LIKE 'refresh:%'));
         COMMIT;`)
     }
   } finally { restored.close() }
@@ -199,11 +202,22 @@ export function doctor() {
   const file = join(home, 'core.sqlite')
   if (!isAbsolute(home)) throw new Fault('INVALID_CONFIG')
   if (exists(home)) directory(home)
-  const schema = exists(file) ? inspect(file, db => checkSchema(db, 'core')) : null
+  let vaultConfigured = !!env.TALOS_VAULT
+  const schema = exists(file) ? inspect(file, db => {
+    const version = checkSchema(db, 'core')
+    if (!vaultConfigured && db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='studio'").get()) {
+      const rows = db.prepare("SELECT name,data FROM studio WHERE workspace=? AND name IN ('vault-path','local-vault')").all(workspace())
+      vaultConfigured = rows.some(row => {
+        const value: unknown = JSON.parse(String(row.data))
+        return row.name === 'local-vault' ? value === true : typeof value === 'string' && isAbsolute(value)
+      })
+    }
+    return version
+  }) : null
   const binaries = (['git', 'codex', 'agy', 'claude', 'hermes'] as const).map(name => {
     try { resolveNative(name); return [name, true] }
     catch { return [name, false] }
   })
   return { repository, version, node: process.version, platform: process.platform, arch: process.arch,
-    schema, vaultConfigured: !!env.TALOS_VAULT, binariesFound: Object.fromEntries(binaries) }
+    schema, vaultConfigured, binariesFound: Object.fromEntries(binaries) }
 }

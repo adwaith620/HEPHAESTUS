@@ -141,6 +141,13 @@ test('MCP pairing, transport isolation, bounded jobs, approvals and revocation',
   } finally {
     Date.now = now
   }
+  const p = projects(store)
+  const previous = { name: 'Example', objective: 'private-brief', readers: [bot.id], enabled: true }
+  p.configure({ ...previous, enabled: false }, root)
+  p.configure(previous, root)
+  assert.equal((await rpc('tools/list')).status, 403)
+  const replacement = gateway.register(spec)
+  assert.equal((await rpc('tools/list', {}, replacement.token)).status, 200)
   gateway.revoke({ id: first.id })
   assert.equal((await rpc('tools/list')).status, 401)
   await gateway.disable()
@@ -256,4 +263,21 @@ test('OAuth transport advertises the resource and checks each request with a sim
   assert.equal((await request(token)).status, 401)
   assert.equal(calls, 2)
   assert.ok(!JSON.stringify(gateway.status()).includes(token))
+})
+
+test('MCP cannot pair a project with a different active vault', async (t) => {
+  const tracked = mkdtempSync(join(tmpdir(), 'talos-tracked-'))
+  const other = mkdtempSync(join(tmpdir(), 'talos-other-'))
+  const store = new Store(':memory:')
+  const brain = new Vault(other)
+  const gateway = remote(store, [mock], () => brain)
+  t.after(async () => {
+    await gateway.disable()
+    store.close()
+    brain.close()
+    for (const path of [tracked, other]) rmSync(path, { recursive: true, force: true })
+  })
+  projects(store).configure({ name: 'Tracked', objective: 'Example', enabled: true }, tracked)
+  await assert.rejects(gateway.enable({ confirm: true }), /PERMISSION_DENIED/)
+  assert.equal(gateway.status().url, '')
 })

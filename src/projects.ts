@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { env } from './config.ts'
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { z } from 'zod'
@@ -27,7 +29,12 @@ const fields = z.strictObject({
   enabled: z.boolean(),
   reports: z.boolean().default(false),
 })
-const tracked = fields.extend({ id: z.string().length(64), path: z.string(), vault: z.string() })
+const tracked = fields.extend({
+  id: z.string().length(64),
+  path: z.string(),
+  vault: z.string(),
+  revision: z.uuid().optional(),
+})
 export type Project = z.infer<typeof tracked>
 const journal = z.strictObject({
   name: z.string(),
@@ -88,6 +95,12 @@ export function projects(store: Store) {
     if (parsed.id !== id || parsed.path !== realpathSync.native(process.cwd())) throw new Fault('UNSAFE_PATH')
     return parsed
   }
+  function active() {
+    const p = current()
+    if (!p?.enabled) return
+    if (env.TALOS_VAULT && realpathSync.native(env.TALOS_VAULT) !== p.vault) throw new Fault('MEMORY_CONFLICT')
+    return p
+  }
   function configure(raw: unknown, vault: string) {
     const input = fields.parse(raw)
     if (confidential(JSON.stringify(input))) throw new Fault('INVALID_MEMORY')
@@ -95,17 +108,18 @@ export function projects(store: Store) {
     const readers = store.agents().filter((a) => a.memory !== 'off' && (!a.here || a.bound === id))
     if (input.readers.some((uid) => !readers.some((a) => a.id === uid))) throw new Fault('PERMISSION_DENIED')
     const path = realpathSync.native(process.cwd())
-    const entry = { ...input, path, id, vault: realpathSync.native(vault) }
-    if (current()?.enabled && current()!.vault !== entry.vault) throw new Fault('MEMORY_CONFLICT')
-    all.save(id, entry)
-    if (!entry.enabled) for (const row of pending.list()) pending.remove(row.name)
-    return entry
+    // A saved grant cannot be revived by reverting the fields to their previous values.
+    const entry = { ...input, path, id, vault: realpathSync.native(vault), revision: randomUUID() }
+    return all.atomic(() => {
+      const previous = current()
+      if (input.enabled && previous?.enabled && previous.vault !== entry.vault) throw new Fault('MEMORY_CONFLICT')
+      all.save(id, entry)
+      if (!entry.enabled) for (const row of pending.list()) pending.remove(row.name)
+      return entry
+    })
   }
-  function timeline() {
-    return db
-      .list()
-      .map((x) => item.parse(x.data))
-      .sort((a, b) => b.at.localeCompare(a.at))
+  function timeline(limit = -1, paired?: readonly string[]) {
+    return store.projectHistory(id, limit, paired).map((entry) => item.parse(entry))
   }
   function brief(p: Project, entry?: Entry) {
     return {
@@ -130,9 +144,9 @@ export function projects(store: Store) {
     }
   }
   function handover(agent: Agent, paired?: readonly string[]) {
-    const p = current()
+    const p = active()
     if (!p?.enabled || agent.memory === 'off' || !p.readers.includes(agent.id)) return ''
-    const last = timeline().find((entry) => !paired || paired.includes(entry.agent)),
+    const last = timeline(1, paired)[0],
       now = git()
     const stale =
       !last ||
@@ -177,7 +191,7 @@ export function projects(store: Store) {
     }
   }
   async function checkpoint(task: Task, output: string | null) {
-    const p = current()
+    const p = active()
     if (!p?.enabled || db.get(task.id)) return
     const raw = pending.get(task.id)
     if (!raw) return
@@ -206,7 +220,7 @@ export function projects(store: Store) {
     await write(snapshot, e)
   }
   async function recover() {
-    const p = current()
+    const p = active()
     if (!p?.enabled) throw new Fault('PERMISSION_DENIED')
     for (const { name, data } of pending.list()) {
       const source = journal.parse(data)
@@ -225,6 +239,7 @@ export function projects(store: Store) {
   }
   return {
     current,
+    active,
     configure,
     timeline,
     handover,

@@ -6,7 +6,7 @@ Use Node 24.12+ or 26.4+ in the supported majors. Run `npm run setup`, then `npm
 
 Migration v1 uses lookup in place. Stop writers. Before upgrade follow the [snapshot and rollback procedure](release.md#upgrade-and-recover) using the old build. Fresh state uses ~/.adwaith620-talos. A single recognized ~/.adwaith620-hephaestus or ~/.hephaestus registry stays active. Select an absolute TALOS_HOME to resolve ambiguity. TALOS_* values override corresponding HEPHAESTUS_* values, including empty strings. Use one prefix consistently per launcher. Existing native sign-in and credential stores are untouched. Fresh vaults use TALOS/. Existing Hephaestus/ remains where it is. Mixed roots fail closed. The ledger checks both frontmatter generations. New writes use talos: 1. Old readers may reject these revisions. Restore to fresh state for rollback. Avoid moving or merging vaults. Interrupted lookup requires no replay. For pending note writes use `talos brain recover ID` after inspection.
 
-The [previous source qualification](release.md) describes 0.8 only. Never rename release archives. On 22 December 2026 the [npm talos](https://www.npmjs.com/package/talos) name resolved to an IRC project. [Talos Linux](https://github.com/siderolabs/talos) uses talosctl. Cisco Talos is unrelated. No talos executable was on this host's PATH. Use the scoped package and io.github.adwaith620.talos for desktop identifiers. Check PATH and other registries before installation. No [trademark clearance](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks) is implied.
+Review [0.9.0 qualification and candidate upgrades](release.md#talos-090). Never rename release archives. On 22 December 2026 the [npm talos](https://www.npmjs.com/package/talos) name resolved to an IRC project. [Talos Linux](https://github.com/siderolabs/talos) uses talosctl. Cisco Talos is unrelated. No talos executable was on this host's PATH. Use the scoped package and io.github.adwaith620.talos for desktop identifiers. Check PATH and other registries before installation. No [trademark clearance](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks) is implied.
 
 ## 9B · Accounts and policy
 
@@ -24,7 +24,7 @@ Reviewed 22 December 2026. [Codex](https://developers.openai.com/codex/app-serve
 
 ## 9D · TALOS AI Brain
 
-In Memory use a local vault or set TALOS_VAULT to a private absolute directory outside the project before launch. Existing Obsidian files stay in place. In Settings open Project tracking & handover. Register the current workspace, objectives, decisions, blockers, evidence and next step. Enable tracking and select individual handover readers. Reports are optional, private and unverified. Repeat in another workspace to register another project.
+In Memory use a local vault or set TALOS_VAULT to a private absolute directory outside the project before launch. Existing Obsidian files stay in place. In Settings open Project tracking & handover. Register the current workspace, objectives, decisions, blockers, evidence and next step. Enable tracking and select individual handover readers. Reports are optional, private and unverified. Repeat in another workspace to register another project. Saving a project in Studio stops the remote listener, cancels its jobs and revokes pairings. A previous workflow cannot reuse results after a project change. Disable tracking before switching vaults.
 
 After a worker exits unexpectedly, use `talos recover` followed by `talos projects recover`. The task transaction records the approved project brief and vault, including for isolated workflow steps. Recovery records terminal state using that brief. Git observations are made at checkpoint time. A lost report cannot be reconstructed. Disabling tracking discards outstanding write requests. Restored registries also discard them. Inspect the timeline for prior errors before disabling tracking.
 
@@ -79,13 +79,13 @@ Use an isolated test environment with a verified local [llama.cpp profile](ecosy
 $env:TALOS_TEST_SDK = 'ABSOLUTE_PRIVATE_TEST_DIRECTORY'
 npm.cmd install --prefix "$env:TALOS_TEST_SDK" --ignore-scripts @modelcontextprotocol/sdk@1.32.3
 $env:TALOS_LIVE = 'remote-local'
-$env:TALOS_PERMITS = 'managed/llamacpp/local/single'
+$env:TALOS_PERMITS = 'managed/llamacpp/local/single,managed/llamacpp/local/workflow'
 $env:LIVE_WORKER_MODEL = 'EXACT_LOCAL_MODEL_ID'
 $env:TALOS_MANAGED_LLAMACPP = @{url='http://127.0.0.1:52841/v1';models=@{($env:LIVE_WORKER_MODEL)=@()};streaming=$true;discovery='models';maxTokens=512;temperature=0} | ConvertTo-Json -Compress -Depth 4
 npm.cmd run test:remote:live
 ```
 
-Use the actual loopback port. Close the test shell and stop the test model server afterwards. Check [the evidence and remaining gates](PHASE_9_REPORT.md) before considering any external connection.
+Use the actual loopback port. The workflow permit adds two dependent local steps and a reconnect check. Omit that permit to test single tasks only. Close the test shell and stop the test model server afterwards. Check [the evidence and remaining gates](PHASE_9_REPORT.md) before considering any external connection.
 
 ### Optional local HTTPS and OAuth test
 

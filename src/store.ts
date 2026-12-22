@@ -68,6 +68,8 @@ export class Store {
       PRIMARY KEY (workspace,name)
     ) STRICT`)
     return {
+      // Group synchronous changes across related Studio records in one SQLite transaction.
+      atomic: <T>(write: () => T) => this.#transaction(write),
       get: (name:string): unknown => {
         const row = this.#db.prepare('SELECT data FROM studio WHERE workspace=? AND name=?').get(workspace,name)
         return row ? JSON.parse(String(row.data)) : undefined
@@ -79,6 +81,15 @@ export class Store {
         this.#db.prepare('INSERT OR REPLACE INTO studio VALUES (?,?,?)').run(workspace, name, JSON.stringify(data))
       },
     }
+  }
+
+  // Apply visibility before the limit, so newer unrelated tasks cannot hide a paired agent.
+  projectHistory(workspace: string, limit: number, paired?: readonly string[]) {
+    const filter = paired ? "AND json_extract(data,'$.agent') IN (SELECT value FROM json_each(?))" : ''
+    return this.#db.prepare(`SELECT data FROM studio WHERE workspace=? ${filter}
+      ORDER BY json_extract(data,'$.at') DESC, name DESC LIMIT ?`)
+      .all('progress:' + workspace, ...(paired ? [JSON.stringify(paired)] : []), limit)
+      .map(row => JSON.parse(String(row.data)) as unknown)
   }
 
   timeline(workspace: string) {

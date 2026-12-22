@@ -4,6 +4,10 @@ For v0.8.0, the core and revision ledger check for the required strict SQLite ta
 
 Reviewed 16 December 2026 for 0.7.0-rc.1. This is a first-party source review with regression tests and local live checks. It covers a single trusted operator on a private machine. No independent penetration test, provider assessment or legal opinion was commissioned. See the [security policy](../SECURITY.md) for reporting and operating assumptions.
 
+## TALOS 0.9.0 review
+
+Regression tests cover invalidation during discovery, restoration of account bindings without capability grants, rejection of stale project permissions and credentials, separate vaults, retries and controller shutdown. The concurrent provider test uses a test-only transport and two synthetic credentials on loopback. It exercises the managed adapter without access to any production endpoint. The local HTTPS test uses temporary trust in the test process. See the [release scope](release.md#talos-090) and [original Phase 9 review](PHASE_9_REPORT.md#mcp-permissions-and-security-review).
+
 ## Findings and checks
 
 The 17 December 2026 follow-up for rc.2 repeated the Windows npm checks with the same results. The pinned FreeLLMAPI profile buffers early text until its selected model is reported. An incompatible report fails the turn. Already delivered text cannot be recalled if a later frame changes the report. The generic profile still permits missing reports. Backup and restore now validate historical revisions in addition to the current file. The [artifact verifier](release.md#verify-source-artifacts) checks release files against a trusted checkout.

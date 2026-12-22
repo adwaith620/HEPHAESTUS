@@ -136,6 +136,9 @@ test('explicit tracked project checkpoints, quota, scoped handover and private r
   assert.equal(prompts[1], 'draft')
   await core.run(b.name, 'quota')
   assert.ok(p.timeline().some((e) => e.error === 'QUOTA_EXHAUSTED'))
+  assert.equal(p.timeline(1, ['Second'])[0]?.agent, 'Second')
+  assert.deepEqual(p.timeline(1, []), [])
+  assert.equal(p.timeline(1).length, 1)
   const v = new Vault(root)
   try {
     const id = 'task-' + first.task.id
@@ -193,12 +196,15 @@ test('legacy state lookup is repeatable, restored settings cannot target the ori
   const backupPath = join(parent, 'snapshot'),
     copy = join(parent, 'copy')
   try {
+    const account = accounts(store).change({ ...offline, name: 'Local', action: 'create' })
     const agent = await new Core(store, [mock]).register({
       name: 'Legacy',
+      account,
       adapter: 'mock',
       provider: 'offline',
       model: 'mock-v1',
     })
+    assert.deepEqual(candidates(store, ['runtime/cancellation']), ['Legacy'])
     store.studio(workspace()).save('vault-path', root)
     const approved = projects(store).configure(
       { name: 'Example', objective: 'Keep', enabled: true, readers: [agent.id] },
@@ -225,6 +231,13 @@ test('legacy state lookup is repeatable, restored settings cannot target the ori
   const restored = new Store(join(copy, 'core.sqlite'))
   try {
     const tracking = projects(restored)
+    const profile = accounts(restored).list()[0]!
+    assert.equal(profile.checked, undefined)
+    assert.equal(profile.info, undefined)
+    assert.equal(restored.agent('Legacy').account, profile.id)
+    assert.deepEqual(candidates(restored, ['runtime/cancellation']), [])
+    await new Core(restored, [mock]).inspect(profile.id)
+    assert.deepEqual(candidates(restored, ['runtime/cancellation']), ['Legacy'])
     assert.equal(tracking.current()?.enabled, false)
     assert.deepEqual(restored.studio('tracking:' + workspace()).list(), [])
     assert.equal(tracking.current()?.readers[0], restored.agent('Legacy').id)
@@ -333,4 +346,63 @@ test('portable launchers can be created once in a new directory without installi
     assert.match(readFileSync(file, 'utf8'), /cli\.ts['"] desktop/)
     if (mac) execFileSync('/bin/sh', ['-n', file])
   }
+})
+
+test('a late discovery response cannot undo a local invalidation', async (t) => {
+  const store = new Store(':memory:')
+  t.after(() => store.close())
+  const m = accounts(store)
+  const id = m.change({ ...offline, action: 'create', name: 'Local' })
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const core = new Core(store, [
+    {
+      ...mock,
+      async discover(...args: Parameters<typeof mock.discover>) {
+        started.resolve()
+        await release.promise
+        return mock.discover(...args)
+      },
+    },
+  ])
+  const pending = core.inspect(id)
+  await started.promise
+  m.change({ action: 'invalidate', id })
+  release.resolve()
+  await assert.rejects(pending, /INVALID_CONFIG/)
+  assert.equal(m.get(id).info, undefined)
+  assert.equal(m.get(id).checked, undefined)
+  assert.deepEqual(inventory(store, id), [])
+  await core.inspect(id)
+  assert.ok(m.get(id).info)
+})
+
+test('a change in the project grant during discovery cancels dispatch of the previous brief', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'talos-grant-'))
+  const store = new Store(':memory:')
+  t.after(() => {
+    store.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+  const p = projects(store)
+  const settings = { name: 'Test', objective: 'Previously shared', enabled: true }
+  let calls = 0
+  const core = new Core(store, [
+    {
+      ...mock,
+      async discover(...args: Parameters<typeof mock.discover>) {
+        if (p.current()) p.configure({ ...settings, enabled: false }, root)
+        return mock.discover(...args)
+      },
+      async execute(run: Parameters<typeof mock.execute>[0]) {
+        calls++
+        return mock.execute(run)
+      },
+    },
+  ])
+  const bot = await core.register({ name: 'Bot', adapter: 'mock', provider: 'offline', model: 'mock-v1' })
+  p.configure({ ...settings, readers: [bot.id] }, root)
+  assert.equal((await core.run('Bot', 'Start')).task.error, 'PERMISSION_DENIED')
+  assert.equal(calls, 0)
+  assert.deepEqual(p.timeline(), [])
 })

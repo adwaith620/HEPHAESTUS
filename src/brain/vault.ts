@@ -40,6 +40,8 @@ export class Vault {
 
   close() { this.#db.close() }
 
+  matchesRoot(path: string) { return this.#files.root === path }
+
   #locked<T>(operation: () => T): T {
     try { this.#db.exec('BEGIN IMMEDIATE') }
     catch { throw new Fault('MEMORY_BUSY') }

@@ -1,6 +1,6 @@
 # TALOS Phase 9 file inventory
 
-22 December 2026 · [Report](PHASE_9_REPORT.md) · local changes since `8bd9c8f`
+22 December 2026 · [Report](PHASE_9_REPORT.md) · candidate changes from `8bd9c8f` to `fbfd175`. Line numbers refer to the candidate.
 
 ## Legacy references
 

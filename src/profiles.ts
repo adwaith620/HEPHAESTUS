@@ -54,6 +54,9 @@ export function accounts(store: Store) {
     return p.id
   }
   function change(raw: unknown) {
+    return db.atomic(() => applyChange(raw))
+  }
+  function applyChange(raw: unknown) {
     const input = command.parse(raw)
     if (confidential(JSON.stringify(input))) throw new Fault('INVALID_CONFIG')
     if (input.action === 'create') {
@@ -78,15 +81,25 @@ export function accounts(store: Store) {
     if (input.action === 'default') db.save('default', p.id)
     else if (input.action === 'remove') {
       if (store.agents().some((a) => a.account === p.id)) throw new Fault('SESSION_BUSY')
+      db.remove('refresh:' + p.id)
       db.remove('account:' + p.id)
       db.remove('manual:' + p.id)
       db.remove('routing:' + p.id)
       db.remove('inventory:' + p.id)
       if (db.get('default') === p.id) db.remove('default')
     } else {
+      db.remove('refresh:' + p.id)
       db.remove('inventory:' + p.id)
       db.remove('routing:' + p.id)
-      save({ ...p, checked: undefined, info: undefined, error: undefined, reset: undefined })
+      save({
+        ...p,
+        checked: undefined,
+        info: undefined,
+        error: undefined,
+        reset: undefined,
+        plan: undefined,
+        unavailable: undefined,
+      })
     }
     return p.id
   }
@@ -132,7 +145,10 @@ export async function inspectAccount(
 ) {
   const manager = accounts(store),
     p = manager.get(id)
-  const checked = new Date().toISOString()
+  // A clear, a newer check or a failed dispatch must win over a late response.
+  const key = 'refresh:' + id
+  const ticket = randomUUID()
+  manager.db.save(key, ticket)
   try {
     const binding = bindAccount(store, id, p.adapter, p.provider)
     return await accountContext.run(binding, async () => {
@@ -145,20 +161,35 @@ export async function inspectAccount(
       const metadata = JSON.stringify(info)
       if (confidential(metadata) || Object.values(binding.values).some((secret) => metadata.includes(secret)))
         throw new Fault('INVALID_CAPABILITIES')
-      const current = manager.get(id)
-      if (current.identity && (!('identity' in account) || current.identity !== account.identity))
-        throw new Fault('AUTH_REQUIRED')
-      const { items, ...summary } = account
-      const available = discovered(info, items)
-      if (JSON.stringify(manager.db.get('inventory:' + id)) !== JSON.stringify(available))
-        manager.db.remove('routing:' + id)
-      manager.db.save('inventory:' + id, available)
-      manager.save({ ...current, ...summary, info, checked, error: undefined })
-      return info
+      signal.throwIfAborted()
+      return manager.db.atomic(() => {
+        if (manager.db.get(key) !== ticket) throw new Fault('INVALID_CONFIG')
+        const current = manager.get(id)
+        if (current.identity && (!('identity' in account) || current.identity !== account.identity))
+          throw new Fault('AUTH_REQUIRED')
+        const { items, ...summary } = account
+        const available = discovered(info, items)
+        if (JSON.stringify(manager.db.get('inventory:' + id)) !== JSON.stringify(available))
+          manager.db.remove('routing:' + id)
+        manager.db.save('inventory:' + id, available)
+        manager.save({ ...current, ...summary, info, checked: new Date().toISOString(), error: undefined })
+        manager.db.remove(key)
+        return info
+      })
     })
   } catch (e) {
-    if (manager.list().some((a) => a.id === id))
-      manager.save({ ...manager.get(id), checked, info: undefined, error: safeCode(e, 'ADAPTER_FAILED') })
+    manager.db.atomic(() => {
+      if (manager.db.get(key) !== ticket) return
+      manager.db.remove(key)
+      manager.db.remove('routing:' + id)
+      manager.db.remove('inventory:' + id)
+      manager.save({
+        ...manager.get(id),
+        checked: new Date().toISOString(),
+        info: undefined,
+        error: safeCode(e, 'ADAPTER_FAILED'),
+      })
+    })
     throw e
   }
 }

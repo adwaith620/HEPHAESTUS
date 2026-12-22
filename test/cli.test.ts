@@ -132,3 +132,27 @@ test('refuse a future schema without overwriting it', t => {
   assert.equal(read.prepare('PRAGMA user_version').get()?.user_version, 999)
   read.close()
 })
+
+test('background Studio starts, answers status and closes without exposing the private link in status', async t => {
+  const { env, cli, call, home } = sandbox(t)
+  Object.assign(env, { TALOS_VAULT: '', TALOS_PERMITS: '', TALOS_READERS: '' })
+  assert.equal(cli('status').running, false)
+  const vault = mkdtempSync(join(tmpdir(), 'talos-cli-vault-'))
+  t.after(() => rmSync(vault, { recursive: true, force: true }))
+  assert.equal(call('setup',vault).status, 0)
+  assert.equal(cli('doctor').vaultConfigured, true)
+  const started = call('start', '--background')
+  assert.equal(started.status, 0, started.stderr)
+  try {
+    const status = cli('status')
+    assert.equal(status.running, true)
+    assert.deepEqual(Object.keys(status).sort(), ['pid', 'running', 'stopping'])
+  } finally {
+    assert.equal(cli('stop').stopping, true)
+  }
+  const { existsSync } = await import('node:fs')
+  const { setTimeout: wait } = await import('node:timers/promises')
+  for (let i = 0; i < 100 && existsSync(join(home, 'studio-control.json')); i++) await wait(50)
+  assert.equal(existsSync(join(home, 'studio-control.json')), false)
+  assert.equal(cli('status').running, false)
+})

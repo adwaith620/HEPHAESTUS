@@ -1,6 +1,40 @@
 # Installation, recovery and release
 
-This working tree contains **TALOS 0.9.0-rc.1**, a local development preview. It has no published Phase 9 package. Follow [TALOS setup and migration](TALOS.md) for this copy. The clone instructions below apply to published code. Check [published releases](https://github.com/adwaith620/HEPHAESTUS/releases) for available downloads. The [rc.1 archive](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) belongs to its original commit. Use its own verifier for that version. Review [Phase 8 changes](PHASE_8_REPORT.md) and [provider restrictions](PROVIDER_COMPLIANCE.md) before upgrading.
+## TALOS 0.9.0
+
+This checkout prepares the first stable TALOS **source** release. The supported target is a single trusted operator with a local registry and vault. Follow the [operator guide](TALOS.md) and [provider policy](PROVIDER_COMPLIANCE.md). The published [Phase 9 prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.9.0-rc.1) stays pinned to [fbfd175](https://github.com/adwaith620/HEPHAESTUS/commit/fbfd1750922b8fd0bc871890d8dc57023eee933e). Use its original verifier for its files. Version metadata in a checkout does not imply publication. Consult [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for available artifacts.
+
+### Changes since the candidate
+
+- Each saved project configuration has a new revision. Reverting the visible fields cannot restore old MCP access. Saving from Studio stops remote jobs and the listener. Enable it again and pair new clients. CLI edits invalidate prior pairings, so also disable and re-enable the listener to stop any active remote jobs.
+- A workflow retry requires the original project settings. Start a fresh workflow after changing grants. For a tracked workflow created in the candidate, keep its timeline and start a new run on 0.9.0. A selected vault that differs from the tracked vault blocks dispatch. Disable tracking before moving to another vault and explicitly enable it again afterwards.
+- Clear discovery cancels the effect of outstanding checks. Restoring a snapshot preserves named profile bindings and manual labels, clears cached discovery, pending checks and routing approvals, and disables project tracking. Review profiles and permissions again before use.
+- The setup and release checks include desktop launchers, both command aliases and executable modes. A source install includes the optional Windows tray controller. It changes no login settings.
+
+### Upgrade rehearsal
+
+Use a separate clean checkout of the candidate commit. Verify the three candidate files with its verifier, extract the named archive in a private directory and run setup there. From the 0.9.0 checkout with dependencies installed, run
+
+```sh
+node test/upgrade.mjs "/absolute/path/to/talos-0.9.0-rc.1"
+```
+
+This command executes code from the supplied directory. Use only verified source. It creates disposable RC data including an external vault, profile, team, task, workflow, checkpoint and two personal revisions. It restores snapshots made by both versions into separate homes and checks original bytes, retained history, cleared permissions, fresh discovery and a new checkpoint. Real user state is not needed. For operator data, follow [upgrade and recovery](#upgrade-and-recover).
+
+### Verification scope
+
+On Windows x64 the preparation build passed the following checks.
+
+| Check | Local result |
+| --- | --- |
+| Node 24.24.0 and 26.4.0 | Type checking, 160 tests, Edge automation, metadata and both upgrade paths passed on each runtime. Node 24 used a clean locked installation. Node 26 passed the 77 overlapping adapter contract tests separately. |
+| MCP and Qwen through llama.cpp | The official client discovered 17 tools. Bearer and local HTTPS/OAuth modes passed reconnect, follow-up, handover, a dependent two-step workflow, report retrieval, synthetic memory approval and revocation. A different OAuth subject was denied. |
+| Provider isolation | Two synthetic private profiles issued concurrent requests to a loopback test server, resumed their own histories and rejected resumption after a key change. |
+| Packaging | The 44 locked component records match the candidate. The version changed without adding or upgrading dependencies. The current test scope does not include a fresh online registry audit. |
+
+The [Phase 9 report](PHASE_9_REPORT.md) records earlier native client evidence. Current qualification uses local integrations and [GitHub Actions](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). Check all six jobs against the exact source commit before tagging. Compare both archive and inventory hashes across jobs. Do not reuse a candidate archive or rename the files.
+
+Hosted ChatGPT and Claude clients, real concurrent proprietary accounts, paid endpoints, external tunnels, OS credential provisioning and signed platform installers have no stable qualification here. The opt-in loopback gateway is for local testing under explicit scopes. Keep the administrative UI private. No hosted service, credentials, model weights or proprietary binaries ship in the source archive.
 
 ## Install from source
 

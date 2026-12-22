@@ -89,6 +89,7 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
   const db = store.studio('remote:' + scope)
   const records = store.studio('requests:' + scope)
   const active = new Map<string, { stop: AbortController; done: Promise<void>; client: string }>()
+  const expirations = new Map<string, NodeJS.Timeout>()
   const rates = new Map<string, { hits: number; end: number }>()
   const proposals = new Map<string, Proposal>()
   const clients = new Map<string, Client>()
@@ -101,8 +102,8 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
     url = '',
     inflight = 0
   const project = () => {
-    const p = projects(store).current()
-    if (!p?.enabled || workspace() !== scope) return deny()
+    const p = projects(store).active()
+    if (!p || workspace() !== scope || !brain().matchesRoot(p.vault)) return deny()
     return p
   }
   const agent = (name: string) => {
@@ -138,6 +139,8 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
     db.save('activity', audit)
   }
   function revoke(id: string) {
+    clearTimeout(expirations.get(id))
+    expirations.delete(id)
     clients.delete(id)
     rates.delete(id)
     for (const [key, p] of proposals) if (p.client === id) proposals.delete(key)
@@ -167,7 +170,7 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
     const timer = setTimeout(() => {
       if (clients.has(id)) revoke(id)
     }, minutes * 60000)
-    timer.unref()
+    expirations.set(id, timer.unref())
     log(id, 'paired')
     return { id, token: oauth ? '' : id + '.' + secret, url, expires: c.expires }
   }
@@ -350,9 +353,7 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
       empty,
       () => {
         const brief = projects(store).brief(project())
-        const last = projects(store)
-          .timeline()
-          .find((e) => c.agents.includes(e.agent))
+        const last = projects(store).timeline(1, c.agents)[0]
         return { ...brief, last: last && { state: last.state, at: last.at, agent: last.agent } }
       },
     )
@@ -513,7 +514,7 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
         const found = clients.get(match[1]!)
         if (found && timingSafeEqual(Buffer.from(found.proof), Buffer.from(hash(instance + match[2])))) c = found
       }
-      if (!c || c.expires <= Date.now()) {
+      if (!c || clients.get(c.id) !== c || c.expires <= Date.now()) {
         res.setHeader('www-authenticate', oauth?.challenge ?? 'Bearer')
         return reject(401)
       }
@@ -575,6 +576,7 @@ export function remote(store: Store, adapters: Adapter[], brain: () => Vault) {
     }
     await Promise.allSettled([...active.values()].map((a) => a.done))
     listener = undefined
+    oauth = undefined
     return true
   }
   function pending(id: string) {

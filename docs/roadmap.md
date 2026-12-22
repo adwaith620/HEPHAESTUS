@@ -11,7 +11,7 @@
 
 8. **Ecosystem.** [Progress and gates](PHASE_8_REPORT.md) cover route policy, ACP, native presets, managed inference, Studio and SDK. The OpenCode, custom API and llama.cpp workflow demonstrations passed on Windows. Recheck platform behavior and provider terms before promotion.
 
-9. **TALOS.** [Implementation and verification](PHASE_9_REPORT.md) cover migration, accounts, tool discovery, project memory, remote MCP, onboarding and startup. Hosted clients and platform qualification remain open.
+9. **TALOS.** [Implementation and verification](PHASE_9_REPORT.md) cover migration, accounts, tool discovery, project memory, remote MCP, onboarding and startup. See the [0.9.0 qualification record](release.md#talos-090) for cross-platform checks. Hosted clients remain unverified.
 
 ## Historical first live milestone (after Phases 2–4)
 

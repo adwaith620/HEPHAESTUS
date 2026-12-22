@@ -107,7 +107,7 @@ export class Core {
     const agent = Object.freeze(this.#store.agent(name))
     if (agent.here && agent.bound !== workspace()) throw new Fault('PERMISSION_DENIED')
     const project=projects(this.#store)
-    const initial=project.current()
+    const initial=project.active()
     const access=this.#gate?.(name)
     const context=options.resumeFrom||access?.handover===false?'':project.handover(agent,access?.paired)
     const run=()=>this.dispatch(agent,context+prompt,signal,options,initial?.enabled ? initial : undefined)
@@ -132,7 +132,15 @@ export class Core {
       if (signal.aborted) return cancel()
       const adapter = this.#adapter(agent.adapter)
       const mode = options.flow ? 'workflow' as const : 'single' as const
-      const check = () => { this.#gate?.(agent.name); authorizeAgent(agent, mode) }
+      const trackedProject = tracking && projects(this.#store)
+      const check = () => {
+        this.#gate?.(agent.name)
+        if (tracking) {
+          const current = trackedProject?.active()
+          if (!current || current.revision !== tracking.revision) throw new Fault('PERMISSION_DENIED')
+        }
+        authorizeAgent(agent, mode)
+      }
       check()
       const context = {
         mode,
@@ -177,7 +185,13 @@ export class Core {
       const code = safeCode(error, 'ADAPTER_FAILED')
       if(agent.account && ['QUOTA_EXHAUSTED','AUTH_REQUIRED'].includes(code)){
         const manager=accounts(this.#store)
-        manager.save({...manager.get(agent.account),error:code,info:undefined})
+        const id = agent.account
+        manager.db.atomic(() => {
+          manager.db.remove('refresh:' + id)
+          manager.db.remove('routing:' + id)
+          manager.db.remove('inventory:' + id)
+          manager.save({...manager.get(id),error:code,info:undefined})
+        })
       }
       return {
         task: this.#store.change(id, { state: 'failed', error: code, reported }),

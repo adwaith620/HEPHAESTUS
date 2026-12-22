@@ -1,6 +1,6 @@
 {
   "name": "@adwaith620/talos",
-  "version": "0.9.0-rc.1",
+  "version": "0.9.0",
   "repository": "github:adwaith620/HEPHAESTUS",
   "private": true,
   "bin": { "talos": "src/cli.ts", "hephaestus": "src/cli.ts" },

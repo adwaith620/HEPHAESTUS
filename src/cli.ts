@@ -192,10 +192,6 @@ async function main([command, ...args]: string[]) {
   }))
   if (command !== 'brain' && command !== 'flow' && arity.get(command) !== args.length) throw new Fault('USAGE')
 
-  // Check even for ungranted agents, before any native discovery process starts.
-  if (env.TALOS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
-    assertSeparateWorkspace(env.TALOS_VAULT)
-  }
   const store = openStore()
   if (command === 'brain') {
     try { return await brainCommand(store, args) }
@@ -207,6 +203,10 @@ async function main([command, ...args]: string[]) {
   process.once('SIGTERM', stop)
   let vault: ReturnType<typeof openVault> | undefined
   try {
+    // openStore also resolves the saved workspace vault. Check it before native discovery.
+    if (env.TALOS_VAULT && ['run', 'resume', 'stream', 'register', 'capabilities'].includes(command)) {
+      assertSeparateWorkspace(env.TALOS_VAULT)
+    }
     const core = new Core(store, adapters)
     const { signal } = controller
     const [first = '', second = ''] = args

@@ -4,7 +4,7 @@
 
 TALOS is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**Phase 9 · development preview** — [Setup and migration](docs/TALOS.md) · [Phase 9 report](docs/PHASE_9_REPORT.md) · [Progress](docs/PHASE_9_PROGRESS.md). The repository URL is unchanged. No affiliation with Talos Linux or Cisco Talos.
+**TALOS 0.9.0 · stable source preparation** · [Release checks](docs/release.md#talos-090) · [Setup and migration](docs/TALOS.md) · [Phase 9 report](docs/PHASE_9_REPORT.md) · [Progress](docs/PHASE_9_PROGRESS.md). The repository URL is unchanged. No affiliation with Talos Linux or Cisco Talos.
 
 With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 

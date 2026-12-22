@@ -293,3 +293,21 @@ test('CLI runs and reopens a workflow after an additive schema migration', t => 
   assert.deepEqual(cli('flow', 'show', run.id), run)
   assert.equal(cli('agents').length, 2)
 })
+
+import { projects } from '../src/projects.ts'
+test('a changed project grant prevents reuse of previous workflow results', async t => {
+  const { store, adapters, calls } = await fixture(t, (_, i) => {
+    if (i === 1) throw new Fault('QUOTA_EXHAUSTED')
+    return 'previous report'
+  })
+  const vault = scratch(t)
+  const tracking = projects(store)
+  const brief = { name: 'Project', objective: 'Review', enabled: true, readers: store.agents().map(a => a.id) }
+  tracking.configure(brief, vault)
+  const config = { steps: [job, inspect] }
+  const failed = await runFlow(store, adapters, config)
+  assert.equal(failed.error, 'QUOTA_EXHAUSTED')
+  tracking.configure({ ...brief, readers: [] }, vault)
+  await assert.rejects(runFlow(store, adapters, config, { retryOf: failed.id }), /INVALID_FLOW/)
+  assert.equal(calls.length, 2)
+})

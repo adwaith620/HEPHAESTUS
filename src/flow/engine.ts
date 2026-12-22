@@ -44,13 +44,15 @@ export async function runFlow(store: Store, adapters: Adapter[], input: unknown,
     throw new Fault('PERMISSION_DENIED')
   }
   const tracking=projects(store)
+  const project = tracking.active()
   const core = new Core(store, adapters, config.sharedMemory ? options.memory?.reader : undefined, name=>{
     const access=options.gate?.(name)
-    const p=tracking.current()
+    const p=tracking.active()
+    if (p?.revision !== project?.revision || !!p !== !!project) throw new Fault('PERMISSION_DENIED')
     // A dependency can pass the worker's output to every other participant.
     return {...access,handover:access?.handover!==false && !!p?.enabled && ids.every(id=>p.readers.includes(id))}
   })
-  const configHash = hash(JSON.stringify({ config, ids, ...(revisions.some(Boolean) && {revisions}) }))
+  const configHash = hash(JSON.stringify({ config, ids, ...(project && {project: hash(JSON.stringify(project))}), ...(revisions.some(Boolean) && {revisions}) }))
   const prior = options.retryOf ? store.flow(options.retryOf) : undefined
   if (prior && (prior.configHash !== configHash || prior.workspace !== scope ||
     prior.state === 'running' || prior.state === 'succeeded')) throw new Fault('INVALID_FLOW')

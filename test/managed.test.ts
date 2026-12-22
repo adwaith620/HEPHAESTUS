@@ -241,3 +241,74 @@ test('local profiles reject credentials, arbitrary hosts, remote paths and tool 
     assert.throws(() => profile('custom'), /INVALID_ENDPOINT/)
   }
 })
+
+import { accounts, credentialName } from '../src/profiles.ts'
+import { randomUUID } from 'node:crypto'
+
+test('two named private profiles isolate simultaneous requests and resumed histories on loopback', async (t) => {
+  const original = process.env,
+    send = globalThis.fetch
+  const store = new Store(':memory:')
+  const host = 'inference.example.org'
+  process.env = {
+    ...original,
+    TALOS_MANAGED_PRIVATE_HOST: host,
+    TALOS_PERMITS: 'managed/private/bearer/single',
+    TALOS_MANAGED_PRIVATE: JSON.stringify({ url: 'https://' + host + '/v1', models: { sample: [] } }),
+  }
+  const manager = accounts(store)
+  const core = new Core(store, [managed()])
+  const profiles = ['North', 'South'].map((name) => {
+    const id = manager.change({ action: 'create', name, adapter: 'managed', provider: 'private', auth: 'bearer' })
+    const key = randomUUID()
+    process.env[credentialName(id)] = key
+    return { name, id, key }
+  })
+  const received: string[] = []
+  const server = createServer(async (req, res) => {
+    const owner = profiles.find((p) => req.headers.authorization === 'Bearer ' + p.key)
+    let body = ''
+    for await (const chunk of req) body += chunk
+    if (
+      !owner ||
+      req.url !== '/v1/chat/completions' ||
+      !body.includes(owner.name) ||
+      profiles.some((p) => p !== owner && body.includes(p.name))
+    ) {
+      res.writeHead(403).end()
+      return
+    }
+    received.push(owner.name)
+    res.end(JSON.stringify(answer(owner.name)))
+  })
+  t.after(() => {
+    globalThis.fetch = send
+    process.env = original
+    store.close()
+    server.close()
+    server.closeAllConnections()
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const addr = server.address()
+  assert.ok(addr && typeof addr !== 'string')
+  // Confine the test transport to the disposable server. Never resolve an external address.
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://' + host + '/v1/chat/completions')
+    return send('http://127.0.0.1:' + addr.port + '/v1/chat/completions', options)
+  }
+  await Promise.all(
+    profiles.map(async (p) => {
+      await core.register({ ...config, name: p.name, provider: 'private', account: p.id })
+      const result = await core.run(p.name, p.name)
+      assert.equal(result.output, p.name)
+      const next = await core.run(p.name, 'repeat', undefined, { resumeFrom: result.task.id })
+      assert.equal(next.output, p.name)
+      process.env[credentialName(p.id)] = randomUUID()
+      const denied = await core.run(p.name, 'repeat', undefined, { resumeFrom: next.task.id })
+      assert.equal(denied.task.error, 'SESSION_UNAVAILABLE')
+      assert.ok(!JSON.stringify(manager.view()).includes(p.key))
+    }),
+  )
+  assert.deepEqual(received.sort(), ['North', 'North', 'South', 'South'])
+})

@@ -234,7 +234,7 @@ function Progress({ state, notify }: Props) {
           const data = new FormData(e.currentTarget)
           if (
             !confirm(
-              'Save this project brief and sharing list? Tracked task status will be recorded in private Markdown.',
+              'Save this project brief and sharing list? Tracking records task status in private Markdown. Saving stops remote jobs and revokes MCP pairings.',
             )
           )
             return

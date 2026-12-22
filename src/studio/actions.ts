@@ -121,11 +121,13 @@ export function createRuntime(store: Store, adapters: Adapter[], localVault?: st
     revoke:gateway.revoke,reviewProposal:gateway.review,decideProposal:gateway.decide,
     progress(){
       const p=projects(store)
-      return {current:p.current(),timeline:p.timeline().slice(0,100),registered:p.list().map(v=>({id:v.id,name:v.name,path:v.path}))}
+      return {current:p.current(),timeline:p.timeline(100),registered:p.list().map(v=>({id:v.id,name:v.name,path:v.path}))}
     },
-    track(data:unknown){
+    async track(data:unknown){
       if(!root) throw new Fault('VAULT_REQUIRED')
-      return projects(store).configure(data,root)
+      const saved = projects(store).configure(data,root)
+      await gateway.disable()
+      return saved
     },
     reconcile(){return projects(store).recover()},
     setup(data:unknown){

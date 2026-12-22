@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 · TALOS stable source preparation
+
+- Bind project handover, workflow retries and MCP access to the saved project settings. Saving settings in Studio stops remote work and requires fresh pairing.
+- Prevent late discovery responses from undoing a local clear. Restore profile bindings without their cached capabilities or routing approvals.
+- Check saved vault selection before CLI discovery and prevent remote access when the tracked and selected vaults differ.
+- Limit recent checkpoint reads in SQLite and filter by paired agents before applying the limit.
+- Exercise migration from the published candidate, background process shutdown, concurrent synthetic providers and a local MCP workflow across reconnects.
+
 ## 0.9.0-rc.1 · TALOS development preview
 
 - Rename Hephaestus to TALOS with compatible state and vault detection. See [Phase 9](docs/TALOS.md).

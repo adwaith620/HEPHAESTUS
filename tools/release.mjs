@@ -19,6 +19,10 @@ const [mode, directory = 'dist'] = args
 check(args.length === 0 || (mode === '--check' && args.length === 1) ||
   (mode === '--verify' && args.length <= 2 && directory), 'Unknown release mode or extra arguments.')
 check(lock.version === pkg.version && lock.packages[''].version === pkg.version, 'Lockfile version mismatch.')
+check(pkg.bin.talos === 'src/cli.ts' && pkg.bin.hephaestus === pkg.bin.talos &&
+  JSON.stringify(pkg.bin) === JSON.stringify(lock.packages[''].bin), 'CLI entry points differ.')
+for (const file of ['TALOS.cmd', 'talos', 'src/cli.ts', 'tools/shortcut.mjs', 'tools/tray.ps1', 'docs/TALOS.md'])
+  check(read(file).length, 'Missing ' + file)
 for (const path of ['README.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/release.md',
   'docs/audit.md', 'docs/performance.md', 'THIRD_PARTY_NOTICES.md']) check(read(path).length, 'Missing ' + path)
 check(read('CHANGELOG.md').split(/\r?\n/).find(line => line.startsWith('## '))?.split(' · ')[0] === '## ' + pkg.version, 'Update the changelog.')
@@ -37,6 +41,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHi
 check(!git('status', '--porcelain').trim(), 'Prepare from a clean checkout.')
 const commit = git('rev-parse', 'HEAD').trim()
 const entries = git('ls-tree', '-r', '-z', commit).split('\0').filter(Boolean)
+for (const bin of ['talos', pkg.bin.talos])
+  check(entries.some(entry => entry.startsWith('100755 blob ') && entry.endsWith('\t' + bin)), 'Expected executable ' + bin)
 for (const entry of entries) {
   const [mode, path] = entry.split('\t')
   check(/^100(644|755) blob /.test(mode) &&

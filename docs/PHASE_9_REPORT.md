@@ -8,7 +8,7 @@
 
 **Local integration verified. Hosted acceptance remains open.** This development preview can launch Studio, bind named agents to provider profiles, discover runtime capabilities, record project progress and accept bounded jobs through a separately authenticated MCP endpoint. Native Codex, native Antigravity and local Qwen inference ran on this host. A real MCP client completed the local workflow. Hosted assistant access still needs an eligible account, external connectivity, authentication and end-to-end testing.
 
-The follow-up scope covers local integrations, source changes on main and [GitHub CI](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). This preview does not include a tag, release, hosted endpoint, connector submission, global installation, repository rename, vault relocation or change to existing account sign-in.
+This report records the [0.9.0-rc.1 prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.9.0-rc.1). [All six CI jobs passed](https://github.com/adwaith620/HEPHAESTUS/actions/runs/51094206001) on the candidate. For changes and limitations since that build see [0.9.0 preparation](release.md#talos-090).
 
 [Setup and operations](TALOS.md) · [Development checkpoint](PHASE_9_PROGRESS.md) · [Changed files and old names](PHASE_9_INVENTORY.md) · [Architecture](architecture.md) · [Security](../SECURITY.md)
 

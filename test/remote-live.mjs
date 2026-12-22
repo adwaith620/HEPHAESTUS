@@ -22,6 +22,7 @@ if (
   !isAbsolute(rootSdk)
 )
   throw Error('Select remote-local, a local model and a trusted test SDK installation.')
+process.env.TALOS_VAULT = ''
 // Insulate the disposable loopback test from any deployed listener configuration.
 process.env.TALOS_MCP_OAUTH = ''
 process.env.TALOS_MCP_INTROSPECTION_BASIC = ''
@@ -127,6 +128,36 @@ try {
     secret,
     false,
   )
+  // Exercise a real dependent workflow when both local modes are authorized.
+  if (process.env.TALOS_PERMITS?.split(',').includes('managed/llamacpp/local/workflow')) {
+    const job = await call('start_workflow', {
+      nonce: randomUUID(),
+      steps: [
+        { id: 'draft', agent: first.name, instruction: 'Return only the word Copper.' },
+        {
+          id: 'copy',
+          agent: next.name,
+          needs: ['draft'],
+          instruction: 'Copy the draft output exactly. Return only that word.',
+        },
+      ],
+    })
+    await client.close()
+    await connect()
+    for (let i = 0; i < 35; i++) {
+      await wait(1000)
+      const { state } = await call('get_task_status', job)
+      if (!['queued', 'running'].includes(state)) break
+    }
+    const report = await call('get_workflow_report', job)
+    assert.equal(report.state, 'succeeded')
+    assert.equal(report.completed, 2)
+    assert.deepEqual(
+      report.reports.map((r) => r.output.trim()),
+      ['Copper', 'Copper'],
+    )
+    console.log('Two-step workflow, disconnect and dependent reports passed')
+  }
   const proposal = await call('request_memory_update', {
     nonce: randomUUID(),
     id: 'demo',

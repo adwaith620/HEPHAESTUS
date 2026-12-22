@@ -62,7 +62,7 @@ export async function command(store: Store, args: string[]) {
     if(!intent)throw new Fault('USAGE')
     if(intent.type==='progress'){
       const p=projects(store)
-      console.log(JSON.stringify({project:p.current(),latest:p.timeline()[0]}))
+      console.log(JSON.stringify({project:p.current(),latest:p.timeline(1)[0]}))
       return
     }
     const vault=openVault()
