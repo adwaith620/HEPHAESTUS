@@ -2,7 +2,7 @@
 
 ## TALOS 0.9.0
 
-This checkout prepares the first stable TALOS **source** release. The supported target is a single trusted operator with a local registry and vault. Follow the [operator guide](TALOS.md) and [provider policy](PROVIDER_COMPLIANCE.md). The published [Phase 9 prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.9.0-rc.1) stays pinned to [fbfd175](https://github.com/adwaith620/HEPHAESTUS/commit/fbfd1750922b8fd0bc871890d8dc57023eee933e). Use its original verifier for its files. Version metadata in a checkout does not imply publication. Consult [GitHub Releases](https://github.com/adwaith620/HEPHAESTUS/releases) for available artifacts.
+This checkout prepares the first stable TALOS **source** release. The supported target is a single trusted operator with a local registry and vault. Follow the [operator guide](TALOS.md) and [provider policy](PROVIDER_COMPLIANCE.md). The published [Phase 9 prerelease](https://github.com/adwaith620/TALOS/releases/tag/v0.9.0-rc.1) stays pinned to [fbfd175](https://github.com/adwaith620/TALOS/commit/fbfd1750922b8fd0bc871890d8dc57023eee933e). Use its original verifier for its files. Version metadata in a checkout does not imply publication. Consult [GitHub Releases](https://github.com/adwaith620/TALOS/releases) for available artifacts.
 
 ### Changes since the candidate
 
@@ -32,17 +32,37 @@ On Windows x64 the preparation build passed the following checks.
 | Provider isolation | Two synthetic private profiles issued concurrent requests to a loopback test server, resumed their own histories and rejected resumption after a key change. |
 | Packaging | The 44 locked component records match the candidate. The version changed without adding or upgrading dependencies. The current test scope does not include a fresh online registry audit. |
 
-The [Phase 9 report](PHASE_9_REPORT.md) records earlier native client evidence. Current qualification uses local integrations and [GitHub Actions](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). Check all six jobs against the exact source commit before tagging. Compare both archive and inventory hashes across jobs. Do not reuse a candidate archive or rename the files.
+The [Phase 9 report](PHASE_9_REPORT.md) records earlier native client evidence. Current qualification uses local integrations and [GitHub Actions](https://github.com/adwaith620/TALOS/actions/workflows/ci.yml). Check all six jobs against the exact source commit before tagging. Compare both archive and inventory hashes across jobs. Do not reuse a candidate archive or rename the files.
 
 Hosted ChatGPT and Claude clients, real concurrent proprietary accounts, paid endpoints, external tunnels, OS credential provisioning and signed platform installers have no stable qualification here. The opt-in loopback gateway is for local testing under explicit scopes. Keep the administrative UI private. No hosted service, credentials, model weights or proprietary binaries ship in the source archive.
+
+## Windows installer
+
+Download the x64 setup executable and its matching `.exe.sha256` from [TALOS releases](https://github.com/adwaith620/TALOS/releases). Compare `Get-FileHash .\TALOS-<version>-windows-x64-setup.exe` with the first field of the checksum file, substituting the version. The setup and launcher are unsigned. Windows may warn about the publisher. A matching checksum verifies file integrity only.
+
+Setup installs for the current user on Windows 10 build 19045 or later. Open TALOS Studio from Start. The bundled Node.js runtime and production modules work offline without adding anything to PATH. Try the Offline mock first. Shut down in Settings before upgrading or uninstalling. The stable, beta and RC channels have separate shortcuts, installation IDs and data under `%LOCALAPPDATA%\TALOS\Stable`, `Beta` and `RC` respectively. Uninstall through Settings → Apps. The State and Workspace directories remain available.
+
+### Build and test
+
+Use a clean Git checkout on Windows x64 with PowerShell 7.2+, Git, supported Node.js and npm, Visual Studio C++ x64 build tools and the Windows SDK. Run `npm.cmd run windows:build`. The script packages the HEAD archive, verifies pinned Node.js and portable Inno Setup inputs, installs locked production modules with lifecycle scripts disabled, prepares Studio and compiles the launcher. The executable and checksum go to `dist/windows/`. Build timestamps can change the digest. For a local input cache pass `-- -ToolCache C:\path\to\inputs` containing node.exe, NODE-LICENSE.txt and inno.exe with the exact hashes in [build.ps1](../packaging/windows/build.ps1). npm still needs its package cache or registry access.
+
+For a beta build of 0.9.0, use `npm.cmd run windows:build -- -Tag v0.9.0-beta.2`. On a disposable Windows account run `pwsh -NoProfile -File packaging/windows/smoke.ps1 -Tag v0.9.0-beta.2` with the same tag. Omit the tag on both commands to use the package version. The test installs into a temporary directory, checks real shortcuts and version metadata, starts and stops Studio twice without system Node, runs Atlas offline and verifies uninstall preserves its database.
+
+### Release automation
+
+[Windows installer](https://github.com/adwaith620/TALOS/actions/workflows/windows-installer.yml) builds and tests on main pushes, manual runs and [published GitHub releases](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release). Publish a reviewed tag containing the workflow through GitHub Releases. Use `vX.Y.Z` for stable or mark `vX.Y.Z-beta.N` and `vX.Y.Z-rc.N` as prereleases. The package version must equal the tag without v or its numeric base. Use positive prerelease numbers and keep all four version components within 0–65535.
+
+Only publication triggers attachment of the tested setup and its SHA-256 file. The upload job checks the release ID, tag commit and checksum, refuses existing filenames and compares the uploaded digests. Review the run and both downloads. If interrupted, inspect the existing assets before retrying. Build artifacts are available for 14 days. Source archives and dependency inventories still follow the separate verification procedure below.
+
+Releases created by another workflow using [GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token) may skip the release trigger. For these or [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), dispatch the build on the intended tag, check the commit and attach the verified files to the draft before publishing. Published immutable assets cannot be replaced.
 
 ## Install from source
 
 Use Git, npm and Node 24.12+ or 26.4+ within those major versions. Use a current security patch. The CLI uses [Node SQLite](https://nodejs.org/api/sqlite.html) and runs TypeScript directly. No global npm install, account, browser download or native agent is required for the offline CLI.
 
 ```sh
-git clone https://github.com/adwaith620/HEPHAESTUS.git
-cd HEPHAESTUS
+git clone https://github.com/adwaith620/TALOS.git
+cd TALOS
 git checkout --detach APPROVED_COMMIT
 npm run setup
 npm run doctor
@@ -96,7 +116,7 @@ Verification checks the SHA-256 file, rebuilds the inventory from the repository
 
 ## Qualification checklist
 
-* Inspect the exact commit in [Actions](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml). Require all six jobs, Node 24 and 26 on Windows, Linux and [macOS Intel](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Each job installs, verifies, runs Studio in headless Chrome with the offline adapter, checks metadata, rehearses source installation and benchmarks. A queued or cancelled job supplies no platform evidence.
+* Inspect the exact commit in [Actions](https://github.com/adwaith620/TALOS/actions/workflows/ci.yml). Require all six jobs, Node 24 and 26 on Windows, Linux and [macOS Intel](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Each job installs, verifies, runs Studio in headless Chrome with the offline adapter, checks metadata, rehearses source installation and benchmarks. A queued or cancelled job supplies no platform evidence.
 * Recheck `npm audit`, `npm audit signatures`, [licensing and security](audit.md), manual source and screenshot review, and the [changelog](../CHANGELOG.md). Rehearse migration with disposable state. Review [performance](performance.md) and repeat the [browser test](studio.md#verification).
 * With separate live authorization, follow the agent guides and run `test:live`, `test:brain:live`, `test:flow:live`, `test:providers:live` for each profile and `test:studio` via npm. Live inference consumes quota. Keep tokens and raw transcripts out of CI.
 * From a clean trusted Git checkout run `npm run release:check` for metadata and `npm run release:prepare` for a source archive, dependency inventory and SHA-256 file in dist. Review changes if an unexpected file, license or credential pattern stops packaging. Run `npm run release:rehearse` with Git and tar to build twice, verify identical local checksums, extract, install and run the suite from the archive. Byte identity across Git or compression versions is unproven.
@@ -106,7 +126,7 @@ Verification checks the SHA-256 file, rebuilds the inventory from the repository
 
 The following historical evidence applies only to that build.
 
-The stable target is a single-operator local source installation from [this repository](https://github.com/adwaith620/HEPHAESTUS). It covers Core, Studio, explicit Markdown memory, workflow orchestration, the offline adapter and the policy checks for integrations. See the [distribution decision](audit.md#naming-and-release-decision) and [provider matrix](matrix.md). Native executables, models, API entitlements and npm distribution are outside this package.
+The stable target is a single-operator local source installation from [this repository](https://github.com/adwaith620/TALOS). It covers Core, Studio, explicit Markdown memory, workflow orchestration, the offline adapter and the policy checks for integrations. See the [distribution decision](audit.md#naming-and-release-decision) and [provider matrix](matrix.md). Native executables, models, API entitlements and npm distribution are outside this package.
 
 External routes remain opt-in with their existing maturity and permission checks. Live Windows evidence covers Codex, single-agent Antigravity, and OpenCode and managed clients using one local llama.cpp server. The Linux and macOS jobs exercise offline scenarios. Kiro, standalone Copilot, Ollama, LM Studio, direct API credentials and private HTTPS require separate live qualification. FreeLLMAPI, unresolved Hermes profiles and Antigravity delegation remain suspended.
 
@@ -120,7 +140,7 @@ Windows x64 with Node 26.4.0 passed type checking, 142 offline tests including 7
 
 | Check | Result |
 | --- | --- |
-| Upgrade from [rc.1](https://github.com/adwaith620/HEPHAESTUS/commit/7146afd3de76dee6a7af08456c3413bb6055e41c) | Verified the archive against Git and created disposable state with the extracted candidate. Restored snapshots made by both versions. Compared the agent, task, events, workflow messages, Studio team, two approved revisions and Markdown. Source databases and note bytes were unchanged. |
+| Upgrade from [rc.1](https://github.com/adwaith620/TALOS/commit/7146afd3de76dee6a7af08456c3413bb6055e41c) | Verified the archive against Git and created disposable state with the extracted candidate. Restored snapshots made by both versions. Compared the agent, task, events, workflow messages, Studio team, two approved revisions and Markdown. Source databases and note bytes were unchanged. |
 | Native agents | Codex gpt-6.3-astra and Antigravity gemini-4-hydrogen at low effort passed fresh and resumed streamed replies, both approved revisions, refusal of an unapproved edit and rollback checks. |
 | Local inference | OpenCode ACP, managed llama.cpp and managed custom passed streaming, exact selection, session recall and cancellation after first text. All three used the same Qwen3-4B-Instruct-2507 deployment. After shutdown the local profile reported ENDPOINT_UNAVAILABLE. |
 | Consultation | Each of those three worker routes passed delegation, mid-task consultation with Codex, resumption, report and separate Codex review. No external Antigravity delegation. |

@@ -45,7 +45,7 @@ export const manifest = z.strictObject({
 })
 export type Manifest = z.infer<typeof manifest>
 type Mode = z.infer<typeof mode>
-const project = 'https://github.com/adwaith620/HEPHAESTUS'
+const project = 'https://github.com/adwaith620/TALOS'
 const acp = 'https://agentclientprotocol.com/protocol/initialization'
 const services = 'https://openai.com/policies/services-agreement/'
 const pending = 'PENDING_REVIEW'

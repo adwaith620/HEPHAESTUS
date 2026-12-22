@@ -2,6 +2,7 @@
 
 ## 0.9.0 · TALOS stable source preparation
 
+- Add the standalone Windows x64 installer build, offline installation test and release uploads. Update repository links and provenance for adwaith620/TALOS.
 - Bind project handover, workflow retries and MCP access to the saved project settings. Saving settings in Studio stops remote work and requires fresh pairing.
 - Prevent late discovery responses from undoing a local clear. Restore profile bindings without their cached capabilities or routing approvals.
 - Check saved vault selection before CLI discovery and prevent remote access when the tracked and selected vaults differ.
@@ -20,7 +21,7 @@
 ## 0.8.0 · Local source release preparation
 
 - Include the Phase 8 features and provider restrictions listed under rc.1. Check the [qualified configurations and upgrade steps](docs/release.md) before use.
-- Identify builds as `adwaith620/HEPHAESTUS`. Use a dedicated directory for new installations and detect existing state without moving it. Reject ambiguous defaults and incompatible core or memory tables before migration or backup.
+- Use the repository-qualified build identity. Use a dedicated directory for new installations and detect existing state without moving it. Reject ambiguous defaults and incompatible core or memory tables before migration or backup.
 - Require OpenCode to confirm plan mode on the isolated llama.cpp route and refuse mode changes during inference.
 - Record the repository in the dependency inventory. Verify downloads in a separate directory and reject oversized or linked inputs. Preserve the published rc.1 artifacts.
 

@@ -27,7 +27,7 @@ function sandbox(t: TestContext) {
 test('doctor identifies the project and refuses an unrelated database without altering it', t => {
   const { db, cli, call } = sandbox(t)
   const info = cli('doctor')
-  assert.equal(info.repository, 'adwaith620/HEPHAESTUS')
+  assert.equal(info.repository, 'adwaith620/TALOS')
   assert.equal(info.schema, null)
   const connection = new DatabaseSync(db)
   connection.exec('CREATE TABLE personal (data TEXT); PRAGMA user_version=2')

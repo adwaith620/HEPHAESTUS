@@ -8,7 +8,7 @@
 
 **Local integration verified. Hosted acceptance remains open.** This development preview can launch Studio, bind named agents to provider profiles, discover runtime capabilities, record project progress and accept bounded jobs through a separately authenticated MCP endpoint. Native Codex, native Antigravity and local Qwen inference ran on this host. A real MCP client completed the local workflow. Hosted assistant access still needs an eligible account, external connectivity, authentication and end-to-end testing.
 
-This report records the [0.9.0-rc.1 prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.9.0-rc.1). [All six CI jobs passed](https://github.com/adwaith620/HEPHAESTUS/actions/runs/51094206001) on the candidate. For changes and limitations since that build see [0.9.0 preparation](release.md#talos-090).
+This report records the [0.9.0-rc.1 prerelease](https://github.com/adwaith620/TALOS/releases/tag/v0.9.0-rc.1). [All six CI jobs passed](https://github.com/adwaith620/TALOS/actions/runs/51094206001) on the candidate. For changes and limitations since that build see [0.9.0 preparation](release.md#talos-090).
 
 [Setup and operations](TALOS.md) · [Development checkpoint](PHASE_9_PROGRESS.md) · [Changed files and old names](PHASE_9_INVENTORY.md) · [Architecture](architecture.md) · [Security](../SECURITY.md)
 
@@ -31,14 +31,9 @@ Migration v1 resolves one existing registry and one managed vault folder without
 
 The [unscoped npm name](https://www.npmjs.com/package/talos) is in use. [Talos Linux](https://github.com/siderolabs/talos) and [Cisco Talos](https://talosintelligence.com/) are unrelated. No conflicting executable was found on this host's PATH. Prefer the scoped package, a launcher with an explicit path and the proposed application ID `io.github.adwaith620.talos`. Registry availability, commercial use and [trademark clearance](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks) remain unconfirmed.
 
-### External rename instructions for the owner
+### Repository location
 
-These are deferred steps requiring separate authorization. See [GitHub's rename procedure and redirect exceptions](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
-
-1. Check name availability under adwaith620, action consumers, Pages, integrations, badges and release links. Prefer TALOS, or talos-orchestrator if taken. Preserve the prior release artifacts.
-2. On [the current repository](https://github.com/adwaith620/HEPHAESTUS) open Settings → General → Repository name. Enter the chosen name and click Rename.
-3. Only after the new URL works, run `git remote set-url origin https://github.com/adwaith620/TALOS.git` for an HTTPS clone and `git remote -v` to confirm. Substitute the actual name or use the equivalent SSH URL for SSH clones. Keep local folder and vault names unchanged.
-4. Update active repository fields, policy source URL, metadata checks, provenance tests, clone and CI links, descriptions and social preview. Keep migration aliases and historical records. Review any external action consumers and project site separately. Verify old downloads and rerun CI before a release. Avoid reusing the old repository name.
+The repository is now [adwaith620/TALOS](https://github.com/adwaith620/TALOS). For an existing HTTPS clone run `git remote set-url origin https://github.com/adwaith620/TALOS.git` and verify with `git remote -v`. Existing folder names, vaults and past release artifacts can stay in place.
 
 ## Technical changes
 
@@ -117,7 +112,7 @@ Jobs require new nonces, approved agent revisions and project settings. Limits i
 | OAuth | Negative claim and expiry fixtures passed. A loopback HTTPS gateway and oidc-provider 9.16.2 completed discovery, authorization code with PKCE, introspection and revocation. A second valid token with a different subject was rejected. Synthetic users, simulated consent and disposable development keys only. |
 | Recovery | A child process exited with a running task in a separate step directory. Recovery wrote one checkpoint using the original brief across repeated attempts. Untracked and opted-out work stayed excluded. Restoring an offline snapshot cleared the pending journal. |
 | Desktop | Created Windows shortcuts and icon in a temporary folder, checked targets and arguments, initialized and disposed tray controls, and rejected overwrites. Interactive tray actions and OS login were outside this check. |
-| Cross-platform | [Offline checks](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml) runs setup, verification, browser automation, metadata, reproducible archive rehearsal and benchmark on Linux, macOS and Windows with Node 24 and 26. Consult the run for the specific commit. |
+| Cross-platform | [Offline checks](https://github.com/adwaith620/TALOS/actions/workflows/ci.yml) runs setup, verification, browser automation, metadata, reproducible archive rehearsal and benchmark on Linux, macOS and Windows with Node 24 and 26. Consult the run for the specific commit. |
 
 Early failures included a TypeScript overload, payload narrowing, a conflicting import label in the editor, a browser selector and a Windows lock on uncached asset generation. Fixes passed their reruns. The first detached test model launch was blocked. The successful run used a temporary supervised child that stopped after the check. No live credentials were changed. The local follow-up reused Qwen and the official SDK in bearer and OAuth modes. Native client evidence above is from the earlier implementation pass. No hosted assistant, paid API, production identity change or signed installer was part of the follow-up.
 

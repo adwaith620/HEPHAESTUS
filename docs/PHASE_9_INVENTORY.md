@@ -10,16 +10,16 @@ Scanned all tracked and nonignored new text files case-insensitively for the old
 | --- | --- | --- |
 | `.gitignore` | 4, 5, 9 | Prevent old data folders from entering Git |
 | `CHANGELOG.md` | 5, 15 | Historical name, release or migration record |
-| `README.md` | 38, 39, 64 | Current repository links and previous state paths |
+| `README.md` | 38, 39, 64 | Candidate repository links and previous state paths |
 | `docs/PHASE_8_REPORT.md` | 1, 5, 148 | Historical name, release or migration record |
 | `docs/PHASE_9_PROGRESS.md` | 51 | Actual GitHub source and provenance checks |
 | `docs/PHASE_9_REPORT.md` | 11, 39, 120 | Actual GitHub source and provenance checks |
 | `docs/TALOS.md` | 5, 7 | Migration instructions and compatibility alias |
 | `docs/audit.md` | 30, 32 | Historical name, release or migration record |
 | `docs/feasibility.md` | 21 | Historical name, release or migration record |
-| `docs/release.md` | 3, 10, 11, 25, 65, 75, 89 | Current repository links and previous state paths |
+| `docs/release.md` | 3, 10, 11, 25, 65, 75, 89 | Candidate repository links and previous state paths |
 | `package-lock.json` | 11 | Old command alias |
-| `package.json` | 4, 6 | Old command alias and current GitHub repository |
+| `package.json` | 4, 6 | Old command alias and candidate GitHub repository |
 | `src/brain/files.ts` | 62 | Preserve existing folders, Markdown headers and revision hashes |
 | `src/brain/model.ts` | 49, 50, 73 | Preserve existing folders, Markdown headers and revision hashes |
 | `src/config.ts` | 15 | Compatibility environment lookup |

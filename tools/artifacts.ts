@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
 export function releaseName(version: string) {
-  if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-rc\.[1-9]\d*)?$/.test(version)) {
-    throw Error('Expected a stable or release candidate version.')
+  if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:rc|beta)\.[1-9]\d*)?$/.test(version)) {
+    throw Error('Expected a stable, beta or release candidate version.')
   }
   return 'talos-' + version
 }

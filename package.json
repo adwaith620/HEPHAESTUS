@@ -1,7 +1,7 @@
 {
   "name": "@adwaith620/talos",
   "version": "0.9.0",
-  "repository": "github:adwaith620/HEPHAESTUS",
+  "repository": "github:adwaith620/TALOS",
   "private": true,
   "bin": { "talos": "src/cli.ts", "hephaestus": "src/cli.ts" },
   "description": "Local-first multi-agent orchestration and TALOS Studio",
@@ -16,6 +16,7 @@
     "doctor": "node src/cli.ts doctor",
     "benchmark": "node tools/benchmark.ts",
     "benchmark:live": "node tools/live-benchmark.ts",
+    "windows:build": "pwsh -NoProfile -File packaging/windows/build.ps1",
     "release:check": "node tools/release.mjs --check",
     "release:prepare": "node tools/release.mjs",
     "release:verify": "node tools/release.mjs --verify",

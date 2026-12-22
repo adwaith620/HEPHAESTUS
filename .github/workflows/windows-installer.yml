@@ -1,0 +1,99 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm run release:check
+      - name: Check release tag and channel
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          . ./packaging/windows/version.ps1
+          $info = Get-TalosVersion $env:TAG
+          if ($env:GITHUB_EVENT_NAME -eq 'release' -and
+              (!$env:TAG -or ($info.PROFILE -ne 'Stable') -ne [bool]::Parse($env:PRERELEASE))) {
+            throw 'Release channel does not match the tag'
+          }
+          "version=$($info.VERSION)" >> $env:GITHUB_OUTPUT
+      - name: Build Windows x64 setup
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npm run windows:build -- -Tag "v$env:VERSION"
+      - name: Install, run Studio twice without system Node, and uninstall
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: pwsh -NoProfile -File packaging/windows/smoke.ps1 -Tag "v$env:VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            dist/windows/*.exe
+            dist/windows/*.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  # No checkout or execution of the artifact with release write access.
+  publish:
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Verify and attach to the originating release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ && "$TAG" == "v$VERSION" ]]
+          exe="TALOS-$VERSION-windows-x64-setup.exe"
+          [[ -s "$exe" && -f "$exe.sha256" ]]
+          sha256sum "$exe" | cmp - "$exe.sha256"
+          api="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$api/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
+          release=$(gh api "$api/releases/tags/$TAG")
+          jq -e --arg id "$RELEASE_ID" --arg name "$exe" '
+            (.id | tostring) == $id and (.draft | not) and
+            all(.assets[]; .name != $name and .name != ($name + ".sha256"))
+          ' <<< "$release"
+          gh release upload "$TAG" "$exe" "$exe.sha256" --repo "$GITHUB_REPOSITORY"
+          for file in "$exe" "$exe.sha256"; do
+            digest=$(sha256sum "$file" | cut -d ' ' -f1)
+            gh api "$api/releases/$RELEASE_ID" | jq -e --arg name "$file" --arg digest "sha256:$digest" '
+              any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
+            '
+          done

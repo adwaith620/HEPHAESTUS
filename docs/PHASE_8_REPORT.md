@@ -2,7 +2,7 @@
 
 18 December 2026 · Windows x64 · Node 26.4.0 · baseline 55b5240 · Phase 8 source candidate v0.8.0-rc.1
 
-Live results below cover [the Phase 8 implementation](https://github.com/adwaith620/HEPHAESTUS/commit/e8a6b81231cd396d49168ede8cca48491dff0054). See [the prerelease](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.8.0-rc.1) for the release commit, build verification and downloads.
+Live results below cover [the Phase 8 implementation](https://github.com/adwaith620/TALOS/commit/e8a6b81231cd396d49168ede8cca48491dff0054). See [the prerelease](https://github.com/adwaith620/TALOS/releases/tag/v0.8.0-rc.1) for the release commit, build verification and downloads.
 
 ## Executive summary
 
@@ -145,5 +145,5 @@ ACP negotiates on the same peer that receives a turn. The scheduler keeps consul
 1. Reassess standalone Kiro and Copilot only with suitable installations and entitlements. Keep new releases, profiles and platforms distinct from this Windows evidence.
 2. Private HTTPS, third-party API credentials, Ollama and LM Studio still need separate live environments. The tested local API and native preset satisfy the local demonstration only.
 3. Keep unresolved gateways and external Antigravity delegation suspended. Review material vendor changes immediately. Resolve provider-specific contracts, platforms and live permissions before expanding the [investigation queue](matrix.md#investigation-queue).
-4. Check the [push workflow](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml) for offline Windows, Linux and macOS coverage on Node 24 and 26. Vendor-specific live behavior outside Windows remains unverified.
+4. Check the [push workflow](https://github.com/adwaith620/TALOS/actions/workflows/ci.yml) for offline Windows, Linux and macOS coverage on Node 24 and 26. Vendor-specific live behavior outside Windows remains unverified.
 5. Keep publication and any account configuration changes separate from this source update.

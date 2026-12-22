@@ -31,6 +31,6 @@ The lockfile contains 44 dependency records including platform-specific optional
 
 ## Naming and release decision
 
-Use the repository-qualified identity `adwaith620/HEPHAESTUS` for v0.8.0 source distribution on GitHub. The release checker enforces the repository and private `@adwaith620/hephaestus` package identity. The inventory, doctor and Studio identify the source. New state uses `~/.adwaith620-hephaestus`. See [existing installations](release.md#upgrade-and-recover).
+The v0.8.0 artifacts retain their original build identity. Current builds use [adwaith620/TALOS](https://github.com/adwaith620/TALOS) and the private package @adwaith620/talos. The release checker enforces this identity for the inventory, doctor and Studio. See [existing installations](release.md#upgrade-and-recover).
 
 The December review found [an existing npm package](https://www.npmjs.com/package/hephaestus) and separate [agent workflow](https://github.com/amurshak/hephaestus) and [AI](https://github.com/Nakul-Sinha/hephaestus) projects with similar names. This distribution choice makes no claim of exclusive naming rights or trademark clearance. Keep registry publication and broader branding separate pending owner approval and a jurisdiction-specific [clearance review](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks).

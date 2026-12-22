@@ -21,10 +21,10 @@ test('verification rejects linked, oversized and non-file inputs before reading 
 })
 
 test('stable and candidate versions have distinct safe artifact names', () => {
-  for (const version of ['0.7.0-rc.2', '0.8.0-rc.1', '0.9.0-rc.1', '0.9.0', '0.7.0', '1.0.0']) {
+  for (const version of ['0.9.0-beta.1', '0.7.0-rc.2', '0.8.0-rc.1', '0.9.0-rc.1', '0.9.0', '0.7.0', '1.0.0']) {
     assert.equal(releaseName(version), 'talos-' + version)
   }
-  for (const version of ['0.7', 'v1.0.0', '00.1.0', '1.0.0-rc.0', '../1.0.0', '0.7.0-dev']) {
+  for (const version of ['0.9.0-beta.0', '0.9.0-beta.01', '0.7', 'v1.0.0', '00.1.0', '1.0.0-rc.0', '../1.0.0', '0.7.0-dev']) {
     assert.throws(() => releaseName(version))
   }
 })

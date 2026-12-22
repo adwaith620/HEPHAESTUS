@@ -1,0 +1,32 @@
+TALOS Studio  |  @VERSION@  |  Windows x64
+Many minds. One machine.
+
+Open @NAME@ from Start. A private local link opens in your default browser.
+Choose Agents > New agent > Offline mock to try the interface locally. The mock
+returns test receipts. To use a real model, configure an eligible provider separately.
+Keep the private Studio link to yourself.
+
+Closing a tab leaves Studio running. Use Settings > Shut down or the Start menu
+entry Stop @NAME@ before updating or removing this application.
+
+This installer bundles Node.js 24.24.0 and the locked production dependencies.
+It does not install a global Node.js, modify PATH or register a login task.
+Optional third-party AI clients, accounts and model weights are separate.
+
+Your profile is in %LOCALAPPDATA%\TALOS\@PROFILE@\State.
+The initial workspace is %LOCALAPPDATA%\TALOS\@PROFILE@\Workspace.
+Desktop launch ignores an existing TALOS_HOME, TALOS_VAULT or TALOS_READERS setting.
+Select a vault in Studio and review sharing permissions. Uninstall via Windows
+Settings > Apps > Installed apps. Removing the program keeps your files and history.
+
+Source and provider guide
+https://github.com/adwaith620/TALOS/tree/@COMMIT@
+https://github.com/adwaith620/TALOS/blob/@COMMIT@/docs/TALOS.md
+
+Build provenance
+TALOS revision @COMMIT@
+Node.js win-x64 SHA-256 48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e
+See app\LICENSE, app\THIRD_PARTY_NOTICES.md, app\package-lock.json, the individual
+module licenses and runtime\NODE-LICENSE.txt. Setup built with Inno Setup 6.7.4.
+The packaging folder includes the Windows launcher source and installer recipe.
+For build instructions see https://github.com/adwaith620/TALOS/blob/@COMMIT@/docs/release.md#windows-installer

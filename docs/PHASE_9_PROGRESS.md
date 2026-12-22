@@ -1,6 +1,6 @@
 # TALOS Phase 9 checkpoint
 
-22 December 2026 · Windows x64 · Node 26.4.0 · clean base 8bd9c8f · sequential implementation. The original local-only scope was later expanded to include a commit, push and GitHub CI. Publication, deployment, repository rename and account changes remain out of scope.
+22 December 2026 · Windows x64 · Node 26.4.0 · clean base 8bd9c8f · sequential implementation. The original local-only scope was later expanded to include a commit, push and GitHub CI. Publication, deployment, repository rename and account changes were outside that implementation pass. The project now lives at [adwaith620/TALOS](https://github.com/adwaith620/TALOS).
 
 ## Preliminary audit · 9A next
 
@@ -48,8 +48,8 @@ Next acceptance work requires an eligible external MCP client, authorized HTTPS 
 
 The follow-up authorizes a commit and push to main for the same repository. Live checks are limited to local integrations and GitHub CI. The local HTTPS test exercised discovery, PKCE, synthetic user isolation, MCP calls, Qwen inference and revocation. Static local pairing passed separately. Added crash recovery with a durable per-task brief, including a child-process exit in a separate step directory. Initial restore test correctly rejected an active queue. Retested with an interrupted task and verified restore clears pending writes. Added opt-in desktop shortcut generation and Windows tray controls without changing startup settings.
 
-Windows Node 26.4.0 and a clean Node 24.24.0 install passed typecheck, 154 tests, Edge and release metadata. The 76 overlapping contract tests passed on Node 26. Both upgrade fixtures preserved original data. See [CI by commit](https://github.com/adwaith620/HEPHAESTUS/actions/workflows/ci.yml) for the six platform and runtime combinations. Hosted clients and real second-provider identities remain unverified.
+Windows Node 26.4.0 and a clean Node 24.24.0 install passed typecheck, 154 tests, Edge and release metadata. The 76 overlapping contract tests passed on Node 26. Both upgrade fixtures preserved original data. See [CI by commit](https://github.com/adwaith620/TALOS/actions/workflows/ci.yml) for the six platform and runtime combinations. Hosted clients and real second-provider identities remain unverified.
 
 ## TALOS 0.9.0 stable source preparation
 
-The [published candidate](https://github.com/adwaith620/HEPHAESTUS/releases/tag/v0.9.0-rc.1) remains unchanged. The [qualification record](release.md#talos-090) describes the migration rehearsal, local integration tests, permissions changes and verification limits. Re-check the exact main commit in GitHub Actions before a separate release decision.
+The [published candidate](https://github.com/adwaith620/TALOS/releases/tag/v0.9.0-rc.1) remains unchanged. The [qualification record](release.md#talos-090) describes the migration rehearsal, local integration tests, permissions changes and verification limits. Re-check the exact main commit in GitHub Actions before a separate release decision.

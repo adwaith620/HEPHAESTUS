@@ -4,7 +4,9 @@
 
 TALOS is a local-first project for coordinating independently installed AI agents. The goal is to let people choose each agent's native harness, provider, model and reasoning settings while retaining control of their data.
 
-**TALOS 0.9.0 · stable source preparation** · [Release checks](docs/release.md#talos-090) · [Setup and migration](docs/TALOS.md) · [Phase 9 report](docs/PHASE_9_REPORT.md) · [Progress](docs/PHASE_9_PROGRESS.md). The repository URL is unchanged. No affiliation with Talos Linux or Cisco Talos.
+**TALOS 0.9.0 · stable source preparation** · [Release checks](docs/release.md#talos-090) · [Setup and migration](docs/TALOS.md) · [Phase 9 report](docs/PHASE_9_REPORT.md) · [Progress](docs/PHASE_9_PROGRESS.md). No affiliation with Talos Linux or Cisco Talos.
+
+**Windows x64** · [Download the beta installer](https://github.com/adwaith620/TALOS/releases/tag/v0.9.0-beta.1) or check [all releases](https://github.com/adwaith620/TALOS/releases). The unsigned setup includes a private Node.js runtime. See [Windows installation and checksums](docs/release.md#windows-installer).
 
 With Node 24.12+ or 26.4+ in the corresponding major version, run these from a trusted checkout. Setup replaces the local dependency directory using the lockfile.
 
@@ -35,8 +37,8 @@ Run Codex through App Server or use Antigravity through ACP for supervised indiv
 For Phase 9 use this local directory and start at the setup step. The clone commands retrieve the current GitHub version. Use Git, npm and a maintained [Node.js](https://nodejs.org/en/download) 24 or 26 release (minimum 24.12 or 26.4 respectively). The offline walkthrough needs no API key, vault or agent account. Install dependencies once. All commands below work from the checkout.
 
 ```sh
-git clone https://github.com/adwaith620/HEPHAESTUS.git
-cd HEPHAESTUS
+git clone https://github.com/adwaith620/TALOS.git
+cd TALOS
 npm run setup
 npm run verify
 node src/cli.ts capabilities mock offline
