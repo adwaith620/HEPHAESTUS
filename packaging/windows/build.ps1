@@ -53,6 +53,8 @@ try {
     Set-Location -LiteralPath "$stage\app"
     npm.cmd ci --omit=dev --ignore-scripts --no-fund --no-audit
     if ($LASTEXITCODE) { throw 'Locked production install failed' }
+    & "$stage\node.exe" tools/release.mjs --check
+    if ($LASTEXITCODE) { throw 'Release metadata check failed' }
     & "$stage\node.exe" --input-type=module -e "import {prepareStudio} from './src/studio/assets.ts'; await prepareStudio()"
     if ($LASTEXITCODE -or !(Test-Path 'node_modules\.talos-*.json')) { throw 'Studio build failed' }
     Set-Location -LiteralPath $stage
